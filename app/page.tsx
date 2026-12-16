@@ -1,43 +1,73 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import NavBar from "./Components/NavBar";
 
-async function getDashboardData() {
-  const res = await fetch(
-    "http://localhost:3000/api/dashboard",
-    { cache: "no-store" }
-  );
+type Dashboard = {
+  leagueName: string;
+  leader: string;
+  highestScore: number;
+  playoffFavorite: string;
+  teams: number;
+};
 
-  return res.json();
-}
+export default function Home() {
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [error, setError] = useState("");
 
-export default async function Home() {
-  const dashboard = await getDashboardData();
+  useEffect(() => {
+    async function loadDashboard() {
+      try {
+        const response = await fetch("/api/dashboard");
+
+        if (!response.ok) {
+          throw new Error("Unable to load dashboard");
+        }
+
+        const data = await response.json();
+        setDashboard(data);
+      } catch {
+        setError("Could not load dashboard information.");
+      }
+    }
+
+    loadDashboard();
+  }, []);
 
   return (
     <>
       <NavBar />
 
       <main style={{ padding: "2rem" }}>
-        <h1>🏈 {dashboard.leagueName}</h1>
+        {error && <p>{error}</p>}
 
-        <div className="card">
-          <h3>🏆 League Leader</h3>
-          <p>{dashboard.leader}</p>
-        </div>
+        {!dashboard && !error && <p>Loading dashboard...</p>}
 
-        <div className="card">
-          <h3>🔥 Highest Score</h3>
-          <p>{dashboard.highestScore}</p>
-        </div>
+        {dashboard && (
+          <>
+            <h1>🏈 {dashboard.leagueName}</h1>
 
-        <div className="card">
-          <h3>📈 Playoff Favorite</h3>
-          <p>{dashboard.playoffFavorite}</p>
-        </div>
+            <div className="card">
+              <h3>🏆 League Leader</h3>
+              <p>{dashboard.leader}</p>
+            </div>
 
-        <div className="card">
-          <h3>👥 Teams</h3>
-          <p>{dashboard.teams}</p>
-        </div>
+            <div className="card">
+              <h3>🔥 Highest Score</h3>
+              <p>{dashboard.highestScore}</p>
+            </div>
+
+            <div className="card">
+              <h3>📈 Playoff Favorite</h3>
+              <p>{dashboard.playoffFavorite}</p>
+            </div>
+
+            <div className="card">
+              <h3>👥 Teams</h3>
+              <p>{dashboard.teams}</p>
+            </div>
+          </>
+        )}
       </main>
     </>
   );
