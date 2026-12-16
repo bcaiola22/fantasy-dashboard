@@ -1,18 +1,20 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import NavBar from "../Components/NavBar";
 
-export const dynamic = "force-dynamic";
+export default function TeamsPage() {
+  const [teams, setTeams] = useState<any[]>([]);
 
-async function getTeams() {
-  const res = await fetch(
-    "http://localhost:3000/api/teams",
-    { cache: "no-store" }
-  );
+  useEffect(() => {
+    async function loadTeams() {
+      const res = await fetch("/api/teams");
+      const data = await res.json();
+      setTeams(data);
+    }
 
-  return res.json();
-}
-
-export default async function TeamsPage() {
-  const teams = await getTeams();
+    loadTeams();
+  }, []);
 
   return (
     <>
@@ -21,7 +23,7 @@ export default async function TeamsPage() {
       <main style={{ padding: "2rem" }}>
         <h1>👥 Teams</h1>
 
-        {teams.map((team: any) => (
+        {teams.map((team) => (
           <div className="card" key={team.id}>
             <h3>{team.name}</h3>
             <p>Owner: {team.owner}</p>

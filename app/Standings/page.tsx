@@ -1,16 +1,20 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import NavBar from "../Components/NavBar";
 
-async function getLeagueData() {
-  const res = await fetch(
-    "http://localhost:3000/api/league",
-    { cache: "no-store" }
-  );
+export default function StandingsPage() {
+  const [teams, setTeams] = useState<any[]>([]);
 
-  return res.json();
-}
+  useEffect(() => {
+    async function loadData() {
+      const res = await fetch("/api/league");
+      const data = await res.json();
+      setTeams(data);
+    }
 
-export default async function StandingsPage() {
-  const teams = await getLeagueData();
+    loadData();
+  }, []);
 
   return (
     <>
@@ -19,7 +23,7 @@ export default async function StandingsPage() {
       <main style={{ padding: "2rem" }}>
         <h1>🏆 League Standings</h1>
 
-        {teams.map((team: any) => (
+        {teams.map((team) => (
           <div
             key={team.rank}
             style={{
