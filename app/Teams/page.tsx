@@ -1,5 +1,7 @@
 import NavBar from "../Components/NavBar";
 
+export const dynamic = "force-dynamic";
+
 async function getTeams() {
   const res = await fetch(
     "http://localhost:3000/api/teams",
