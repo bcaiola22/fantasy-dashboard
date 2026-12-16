@@ -1,0 +1,23 @@
+import Link from "next/link";
+
+export default function NavBar() {
+  return (
+    <nav
+      style={{
+        display: "flex",
+        gap: "15px",
+        padding: "15px",
+        borderBottom: "1px solid #ccc",
+        marginBottom: "20px",
+      }}
+    >
+      <Link href="/">🏠 Dashboard</Link>
+
+      <Link href="/Standings">🏆 Standings</Link>
+
+      <Link href="/PowerRankings">📈 Power Rankings</Link>
+
+      <Link href="/Team">👥 Teams</Link>
+    </nav>
+  );
+}
