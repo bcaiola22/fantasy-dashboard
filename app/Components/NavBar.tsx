@@ -17,7 +17,7 @@ export default function NavBar() {
 
       <Link href="/PowerRankings">📈 Power Rankings</Link>
 
-      <Link href="/Team">👥 Teams</Link>
+      <Link href="/Teams">👥 Teams</Link>
     </nav>
   );
 }
