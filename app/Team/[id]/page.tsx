@@ -27,6 +27,8 @@ type Player = {
   name: string;
   position: string;
   lineupSlot: string;
+  fantasyPoints: number | null;
+  nflTeamId: number | null;
 };
 
 function TeamProfileContent() {
@@ -133,23 +135,37 @@ function TeamProfileContent() {
   );
 
   const renderPlayers = (list: Player[]) =>
-    list.map((player, index) => (
-      <div
-        key={`${player.id ?? "unknown"}-${index}`}
+  list.map((player, index) => (
+    <div
+      key={`${player.id ?? "unknown"}-${index}`}
+      style={{
+        padding: "15px",
+        marginBottom: "10px",
+        backgroundColor: "#0f172a",
+        borderRadius: "8px",
+        border: "1px solid #334155",
+      }}
+    >
+      <h3>🏈 {player.name}</h3>
+
+      <p>Position: {player.position}</p>
+
+      <p>Lineup Slot: {player.lineupSlot}</p>
+
+      <p
         style={{
-          padding: "12px",
-          marginBottom: "8px",
-          backgroundColor: "#0f172a",
-          borderRadius: "8px",
+          color: "#22c55e",
+          fontWeight: "bold",
+          marginTop: "8px",
         }}
       >
-        <strong>🏈 {player.name}</strong>
-
-        <p>Position: {player.position}</p>
-
-        <p>Lineup Slot: {player.lineupSlot}</p>
-      </div>
-    ));
+        🔥 Season Fantasy Points:{" "}
+        {typeof player.fantasyPoints === "number"
+          ? player.fantasyPoints.toFixed(2)
+          : "N/A"}
+      </p>
+    </div>
+  ));
 
   return (
     <>

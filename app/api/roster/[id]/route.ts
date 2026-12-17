@@ -2,6 +2,13 @@ type ESPNPlayer = {
   id?: number;
   fullName?: string;
   defaultPositionId?: number;
+  proTeamId?: number;
+  stats?: {
+    appliedTotal?: number;
+    statSourceId?: number;
+    statSplitTypeId?: number;
+    scoringPeriodId?: number;
+  }[];
 };
 
 type RosterEntry = {
@@ -115,19 +122,35 @@ export async function GET(
     }
 
     const players = entries.map((entry) => {
-      const player = entry.playerPoolEntry?.player;
+  const player = entry.playerPoolEntry?.player;
 
-      return {
-        id: entry.playerId ?? player?.id,
-        name: player?.fullName ?? "Unknown Player",
-        position:
-          positions[player?.defaultPositionId ?? -1] ??
-          "Other",
-        lineupSlot:
-          lineupSlots[entry.lineupSlotId ?? -1] ??
-          "Other",
-      };
-    });
+  const seasonStats = player?.stats?.find(
+    (stat) =>
+      stat.statSourceId === 0 &&
+      stat.statSplitTypeId === 0 &&
+      stat.scoringPeriodId === 0
+  );
+
+  return {
+    id: entry.playerId ?? player?.id,
+    name: player?.fullName ?? "Unknown Player",
+
+    position:
+      positions[player?.defaultPositionId ?? -1] ??
+      "Other",
+
+    lineupSlot:
+      lineupSlots[entry.lineupSlotId ?? -1] ??
+      "Other",
+
+    fantasyPoints:
+      typeof seasonStats?.appliedTotal === "number"
+        ? seasonStats.appliedTotal
+        : null,
+
+    nflTeamId: player?.proTeamId ?? null,
+  };
+});
 
     return Response.json(
       { teamId, players },
