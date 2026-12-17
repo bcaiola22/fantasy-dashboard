@@ -30,7 +30,96 @@ type Player = {
   fantasyPoints: number | null;
   nflTeamId: number | null;
 };
+const nflTeams: Record<
+  number,
+  { name: string; abbreviation: string }
+> = {
+  1: { name: "Atlanta Falcons", abbreviation: "atl" },
+  2: { name: "Buffalo Bills", abbreviation: "buf" },
+  3: { name: "Chicago Bears", abbreviation: "chi" },
+  4: { name: "Cincinnati Bengals", abbreviation: "cin" },
+  5: { name: "Cleveland Browns", abbreviation: "cle" },
+  6: { name: "Dallas Cowboys", abbreviation: "dal" },
+  7: { name: "Denver Broncos", abbreviation: "den" },
+  8: { name: "Detroit Lions", abbreviation: "det" },
+  9: { name: "Green Bay Packers", abbreviation: "gb" },
+  10: { name: "Tennessee Titans", abbreviation: "ten" },
+  11: { name: "Indianapolis Colts", abbreviation: "ind" },
+  12: { name: "Kansas City Chiefs", abbreviation: "kc" },
+  13: { name: "Las Vegas Raiders", abbreviation: "lv" },
+  14: { name: "Los Angeles Rams", abbreviation: "lar" },
+  15: { name: "Miami Dolphins", abbreviation: "mia" },
+  16: { name: "Minnesota Vikings", abbreviation: "min" },
+  17: { name: "New England Patriots", abbreviation: "ne" },
+  18: { name: "New Orleans Saints", abbreviation: "no" },
+  19: { name: "New York Giants", abbreviation: "nyg" },
+  20: { name: "New York Jets", abbreviation: "nyj" },
+  21: { name: "Philadelphia Eagles", abbreviation: "phi" },
+  22: { name: "Arizona Cardinals", abbreviation: "ari" },
+  23: { name: "Pittsburgh Steelers", abbreviation: "pit" },
+  24: { name: "Los Angeles Chargers", abbreviation: "lac" },
+  25: { name: "San Francisco 49ers", abbreviation: "sf" },
+  26: { name: "Seattle Seahawks", abbreviation: "sea" },
+  27: { name: "Tampa Bay Buccaneers", abbreviation: "tb" },
+  28: { name: "Washington Commanders", abbreviation: "wsh" },
+  29: { name: "Carolina Panthers", abbreviation: "car" },
+  30: { name: "Jacksonville Jaguars", abbreviation: "jax" },
+  33: { name: "Baltimore Ravens", abbreviation: "bal" },
+  34: { name: "Houston Texans", abbreviation: "hou" },
+};
 
+function PlayerPhoto({ player }: { player: Player }) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  const nflTeam = nflTeams[player.nflTeamId ?? -1];
+
+  const imageUrl =
+    player.position === "D/ST"
+      ? nflTeam
+        ? `https://a.espncdn.com/i/teamlogos/nfl/500/${nflTeam.abbreviation}.png`
+        : null
+      : player.id > 0
+        ? `https://a.espncdn.com/i/headshots/nfl/players/full/${player.id}.png`
+        : null;
+
+  if (!imageUrl || imageFailed) {
+    return (
+      <div
+        style={{
+          width: "75px",
+          height: "75px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: "35px",
+          flexShrink: 0,
+        }}
+      >
+        🏈
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={imageUrl}
+      alt={`${player.name} photo`}
+      width={75}
+      height={75}
+      loading="lazy"
+      onError={() => setImageFailed(true)}
+      style={{
+        width: "75px",
+        height: "75px",
+        objectFit: "contain",
+        borderRadius: "12px",
+        backgroundColor: "#1e293b",
+        flexShrink: 0,
+      }}
+    />
+  );
+}
 function TeamProfileContent() {
   const params = useParams<{ id: string }>();
   const teamId = Number(params.id);
@@ -135,37 +224,78 @@ function TeamProfileContent() {
   );
 
   const renderPlayers = (list: Player[]) =>
-  list.map((player, index) => (
-    <div
-      key={`${player.id ?? "unknown"}-${index}`}
-      style={{
-        padding: "15px",
-        marginBottom: "10px",
-        backgroundColor: "#0f172a",
-        borderRadius: "8px",
-        border: "1px solid #334155",
-      }}
-    >
-      <h3>🏈 {player.name}</h3>
+    list.map((player, index) => {
+      const nflTeam = nflTeams[player.nflTeamId ?? -1];
 
-      <p>Position: {player.position}</p>
+      return (
+        <div
+          key={`${player.id ?? "unknown"}-${index}`}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "20px",
+            padding: "20px",
+            marginBottom: "12px",
+            backgroundColor: "#0f172a",
+            borderRadius: "12px",
+            border: "1px solid #334155",
+            flexWrap: "wrap",
+          }}
+        >
+          <PlayerPhoto player={player} />
 
-      <p>Lineup Slot: {player.lineupSlot}</p>
+          <div style={{ flex: "1 1 180px" }}>
+            <h3
+              style={{
+                fontSize: "20px",
+                marginBottom: "5px",
+              }}
+            >
+              {player.name}
+            </h3>
 
-      <p
-        style={{
-          color: "#22c55e",
-          fontWeight: "bold",
-          marginTop: "8px",
-        }}
-      >
-        🔥 Season Fantasy Points:{" "}
-        {typeof player.fantasyPoints === "number"
-          ? player.fantasyPoints.toFixed(2)
-          : "N/A"}
-      </p>
-    </div>
-  ));
+            <p style={{ color: "#94a3b8" }}>
+              🏟️ {nflTeam?.name ?? "NFL Team Unavailable"}
+            </p>
+
+            <p>Position: {player.position}</p>
+
+            <p>Lineup Slot: {player.lineupSlot}</p>
+          </div>
+
+          <div
+            style={{
+              textAlign: "center",
+              backgroundColor: "#1e293b",
+              padding: "15px",
+              borderRadius: "10px",
+              minWidth: "130px",
+            }}
+          >
+            <p
+              style={{
+                color: "#94a3b8",
+                fontSize: "13px",
+              }}
+            >
+              SEASON POINTS
+            </p>
+
+            <h2
+              style={{
+                color: "#22c55e",
+                fontSize: "26px",
+                marginTop: "5px",
+              }}
+            >
+              {typeof player.fantasyPoints === "number"
+                ? player.fantasyPoints.toFixed(2)
+                : "N/A"}
+            </h2>
+          </div>
+        </div>
+      );
+    });
 
   return (
     <>
