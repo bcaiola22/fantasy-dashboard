@@ -12,7 +12,7 @@ export async function GET() {
 
   try {
     const response = await fetch(
-      `https://fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/${leagueId}?view=mTeam`,
+      `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/${leagueId}?view=mTeam`,
       {
         headers: {
           Cookie: `espn_s2=${espnS2}; SWID=${swid}`,
