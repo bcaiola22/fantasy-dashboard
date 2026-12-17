@@ -20,12 +20,12 @@ type ESPNTeam = {
 };
 
 const positions: Record<number, string> = {
-  0: "QB",
+  1: "QB",
   2: "RB",
-  4: "WR",
-  6: "TE",
+  3: "WR",
+  4: "TE",
+  5: "K",
   16: "D/ST",
-  17: "K",
 };
 
 const lineupSlots: Record<number, string> = {
