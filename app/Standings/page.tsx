@@ -39,7 +39,7 @@ export default function StandingsPage() {
             </h3>
 
             <p>Record: {team.record}</p>
-            <p>Points: {team.pointsFor}</p>
+            <p>Points: {Number(team.pointsFor).toFixed(2)}</p>
           </div>
         ))}
       </main>
