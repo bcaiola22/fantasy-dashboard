@@ -58,8 +58,10 @@ function TeamProfileContent() {
         const standings: TeamStats[] =
           await statsResponse.json();
 
-        if (!Array.isArray(teams) ||
-            !Array.isArray(standings)) {
+        if (
+          !Array.isArray(teams) ||
+          !Array.isArray(standings)
+        ) {
           throw new Error("Invalid profile data");
         }
 
@@ -95,11 +97,17 @@ function TeamProfileContent() {
     return () => controller.abort();
   }, [teamId]);
 
-  if (loading) return <p>Loading team profile...</p>;
+  if (loading) {
+    return <p>Loading team profile...</p>;
+  }
 
-  if (error) return <p role="alert">{error}</p>;
+  if (error) {
+    return <p role="alert">{error}</p>;
+  }
 
-  if (!team || !stats) return <p>Team not found.</p>;
+  if (!team || !stats) {
+    return <p>Team not found.</p>;
+  }
 
   const games =
     stats.wins + stats.losses + stats.ties;
@@ -109,7 +117,9 @@ function TeamProfileContent() {
 
   return (
     <>
-      <Link href="/Teams">← Back to Teams</Link>
+      <Link href="/Teams">
+        ← Back to Teams
+      </Link>
 
       <h1 style={{ marginTop: "25px" }}>
         🏈 {team.name}
