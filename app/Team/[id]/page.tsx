@@ -245,14 +245,22 @@ function TeamProfileContent() {
           <PlayerPhoto player={player} />
 
           <div style={{ flex: "1 1 180px" }}>
-            <h3
-              style={{
-                fontSize: "20px",
-                marginBottom: "5px",
-              }}
-            >
-              {player.name}
-            </h3>
+            <Link
+  href={`/Players/${player.id}`}
+  style={{
+    color: "#ffffff",
+    textDecoration: "none",
+  }}
+>
+  <h3
+    style={{
+      fontSize: "20px",
+      marginBottom: "5px",
+    }}
+  >
+    {player.name} ↗
+  </h3>
+</Link>
 
             <p style={{ color: "#94a3b8" }}>
               🏟️ {nflTeam?.name ?? "NFL Team Unavailable"}
