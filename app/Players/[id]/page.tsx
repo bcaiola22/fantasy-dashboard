@@ -68,6 +68,24 @@ function PlayerProfileContent() {
 
   const weeks = player?.weeklyStats ?? [];
 
+  // Always display all 18 NFL weeks.
+const displayWeeks = Array.from(
+  { length: 18 },
+  (_, index) => {
+    const weekNumber = index + 1;
+
+    const existingWeek = weeks.find(
+      (stat) => stat.week === weekNumber
+    );
+
+    return {
+      week: weekNumber,
+      points: existingWeek?.points ?? null,
+      type: existingWeek?.type ?? "unavailable",
+    };
+  }
+);
+
 const actualWeeks = weeks.filter(
   (stat) => stat.type === "actual"
 );
@@ -142,48 +160,61 @@ const actualWeeks = weeks.filter(
               </p>
             ) : (
               <>
-                {weeks.map((stat) => {
-                  const isActual = stat.type === "actual";
+                {displayWeeks.map((stat) => {
+  const isActual = stat.type === "actual";
+  const isProjected = stat.type === "projected";
 
-                  return (
-                    <div
-                      key={stat.week}
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: "12px",
-                        padding: "15px",
-                        marginTop: "10px",
-                        background: "#0f172a",
-                        borderRadius: "8px",
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <span>Week {stat.week}</span>
+  const scoreColor = isActual
+    ? "#22c55e"
+    : isProjected
+      ? "#60a5fa"
+      : "#94a3b8";
 
-                      <div style={{ textAlign: "right" }}>
-                        <strong
-                          style={{
-                            color: isActual ? "#22c55e" : "#60a5fa",
-                            fontSize: "18px",
-                          }}
-                        >
-                          {stat.points.toFixed(2)} PTS
-                        </strong>
+  return (
+    <div
+      key={stat.week}
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: "12px",
+        padding: "15px",
+        marginTop: "10px",
+        background: "#0f172a",
+        borderRadius: "8px",
+        flexWrap: "wrap",
+      }}
+    >
+      <span>Week {stat.week}</span>
 
-                        <p
-                          style={{
-                            color: "#94a3b8",
-                            fontSize: "12px",
-                          }}
-                        >
-                          {isActual ? "✅ Actual" : "🔮 Projected"}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
+      <div style={{ textAlign: "right" }}>
+        <strong
+          style={{
+            color: scoreColor,
+            fontSize: "18px",
+          }}
+        >
+          {stat.points !== null
+            ? `${stat.points.toFixed(2)} PTS`
+            : "N/A"}
+        </strong>
+
+        <p
+          style={{
+            color: "#94a3b8",
+            fontSize: "12px",
+          }}
+        >
+          {isActual
+            ? "✅ Actual"
+            : isProjected
+              ? "🔮 Projected"
+              : "⏳ Not available"}
+        </p>
+      </div>
+    </div>
+  );
+})}
 
                 <div style={{ marginTop: "25px" }}>
                   <h3>🏆 Best Week</h3>
