@@ -1,4 +1,6 @@
 type PlayerStat = {
+  id?: string;
+  seasonId?: number;
   statSourceId?: number;
   statSplitTypeId?: number;
   scoringPeriodId?: number;
@@ -148,31 +150,51 @@ const stats: PlayerStat[] = Array.isArray(detailedPlayer?.stats)
   ? detailedPlayer.stats
   : [];
 
-    const weeklyMap = new Map<number, number>();
+   type WeeklyScore = {
+  week: number;
+  points: number;
+  type: "actual" | "projected";
+};
 
-    for (const stat of stats) {
-      const week = stat.scoringPeriodId;
+const weeklyMap = new Map<number, WeeklyScore>();
 
-      if (
-        stat.statSourceId === 0 &&
-        stat.statSplitTypeId === 1 &&
-        typeof week === "number" &&
-        Number.isInteger(week) &&
-        week >= 1 &&
-        week <= 18 &&
-        typeof stat.appliedTotal === "number" &&
-        Number.isFinite(stat.appliedTotal)
-      ) {
-        weeklyMap.set(week, stat.appliedTotal);
-      }
-    }
+for (const stat of stats) {
+  const week = stat.scoringPeriodId;
 
-    const weeklyStats = [...weeklyMap.entries()]
-      .sort(([a], [b]) => a - b)
-      .map(([week, points]) => ({
-        week,
-        points,
-      }));
+  if (
+    stat.seasonId !== 2026 ||
+    stat.statSplitTypeId !== 1 ||
+    typeof week !== "number" ||
+    !Number.isInteger(week) ||
+    week < 1 ||
+    week > 18 ||
+    typeof stat.appliedTotal !== "number" ||
+    !Number.isFinite(stat.appliedTotal)
+  ) {
+    continue;
+  }
+
+  if (stat.statSourceId === 0) {
+    weeklyMap.set(week, {
+      week,
+      points: stat.appliedTotal,
+      type: "actual",
+    });
+  } else if (
+    stat.statSourceId === 1 &&
+    !weeklyMap.has(week)
+  ) {
+    weeklyMap.set(week, {
+      week,
+      points: stat.appliedTotal,
+      type: "projected",
+    });
+  }
+}
+
+const weeklyStats = [...weeklyMap.values()].sort(
+  (a, b) => a.week - b.week
+);
 
     const total = (player.stats ?? []).find(
   (stat) =>

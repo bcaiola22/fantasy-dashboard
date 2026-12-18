@@ -7,6 +7,7 @@ import Link from "next/link";
 type WeeklyStat = {
   week: number;
   points: number;
+  type: "actual" | "projected";
 };
 
 type PlayerData = {
@@ -67,18 +68,24 @@ function PlayerProfileContent() {
 
   const weeks = player?.weeklyStats ?? [];
 
+const actualWeeks = weeks.filter(
+  (stat) => stat.type === "actual"
+);
+
   const bestWeek =
-    weeks.length > 0
-      ? weeks.reduce((best, current) =>
-          current.points > best.points ? current : best
-        )
-      : null;
+  actualWeeks.length > 0
+    ? actualWeeks.reduce((best, current) =>
+        current.points > best.points ? current : best
+      )
+    : null;
 
   const average =
-    weeks.length > 0
-      ? weeks.reduce((sum, stat) => sum + stat.points, 0) /
-        weeks.length
-      : null;
+  actualWeeks.length > 0
+    ? actualWeeks.reduce(
+        (sum, stat) => sum + stat.points,
+        0
+      ) / actualWeeks.length
+    : null;
 
   return (
     <main
@@ -135,40 +142,68 @@ function PlayerProfileContent() {
               </p>
             ) : (
               <>
-                {weeks.map((stat) => (
-                  <div
-                    key={stat.week}
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      gap: "12px",
-                      padding: "15px",
-                      marginTop: "10px",
-                      background: "#0f172a",
-                      borderRadius: "8px",
-                    }}
-                  >
-                    <span>Week {stat.week}</span>
+                {weeks.map((stat) => {
+                  const isActual = stat.type === "actual";
 
-                    <strong style={{ color: "#22c55e" }}>
-                      {stat.points.toFixed(2)} PTS
-                    </strong>
-                  </div>
-                ))}
+                  return (
+                    <div
+                      key={stat.week}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "12px",
+                        padding: "15px",
+                        marginTop: "10px",
+                        background: "#0f172a",
+                        borderRadius: "8px",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span>Week {stat.week}</span>
+
+                      <div style={{ textAlign: "right" }}>
+                        <strong
+                          style={{
+                            color: isActual ? "#22c55e" : "#60a5fa",
+                            fontSize: "18px",
+                          }}
+                        >
+                          {stat.points.toFixed(2)} PTS
+                        </strong>
+
+                        <p
+                          style={{
+                            color: "#94a3b8",
+                            fontSize: "12px",
+                          }}
+                        >
+                          {isActual ? "✅ Actual" : "🔮 Projected"}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
 
                 <div style={{ marginTop: "25px" }}>
                   <h3>🏆 Best Week</h3>
 
                   <p>
-                    Week {bestWeek?.week}:{" "}
-                    {bestWeek?.points.toFixed(2)} points
-                  </p>
+  {bestWeek
+    ? `Week ${bestWeek.week}: ${bestWeek.points.toFixed(2)} points`
+    : "No actual scores available"}
+</p>
 
                   <h3 style={{ marginTop: "15px" }}>
                     📈 Average Per Recorded Week
                   </h3>
 
-                  <p>{average?.toFixed(2)} points</p>
+                  <p>
+  {average !== null
+    ? `${average.toFixed(2)} points`
+    : "No actual scores available"}
+</p>
+
                 </div>
               </>
             )}
