@@ -23,9 +23,314 @@ type WeeklyStat = {
 type PlayerData = {
   id: number;
   name: string;
+  positionId: number | null;
+  nflTeamId: number | null;
   seasonPoints: number | null;
   weeklyStats: WeeklyStat[];
+};const nflTeams: Record<
+  number,
+  { name: string; abbreviation: string }
+> = {
+  1: { name: "Atlanta Falcons", abbreviation: "atl" },
+  2: { name: "Buffalo Bills", abbreviation: "buf" },
+  3: { name: "Chicago Bears", abbreviation: "chi" },
+  4: { name: "Cincinnati Bengals", abbreviation: "cin" },
+  5: { name: "Cleveland Browns", abbreviation: "cle" },
+  6: { name: "Dallas Cowboys", abbreviation: "dal" },
+  7: { name: "Denver Broncos", abbreviation: "den" },
+  8: { name: "Detroit Lions", abbreviation: "det" },
+  9: { name: "Green Bay Packers", abbreviation: "gb" },
+  10: { name: "Tennessee Titans", abbreviation: "ten" },
+  11: { name: "Indianapolis Colts", abbreviation: "ind" },
+  12: { name: "Kansas City Chiefs", abbreviation: "kc" },
+  13: { name: "Las Vegas Raiders", abbreviation: "lv" },
+  14: { name: "Los Angeles Rams", abbreviation: "lar" },
+  15: { name: "Miami Dolphins", abbreviation: "mia" },
+  16: { name: "Minnesota Vikings", abbreviation: "min" },
+  17: { name: "New England Patriots", abbreviation: "ne" },
+  18: { name: "New Orleans Saints", abbreviation: "no" },
+  19: { name: "New York Giants", abbreviation: "nyg" },
+  20: { name: "New York Jets", abbreviation: "nyj" },
+  21: { name: "Philadelphia Eagles", abbreviation: "phi" },
+  22: { name: "Arizona Cardinals", abbreviation: "ari" },
+  23: { name: "Pittsburgh Steelers", abbreviation: "pit" },
+  24: { name: "Los Angeles Chargers", abbreviation: "lac" },
+  25: { name: "San Francisco 49ers", abbreviation: "sf" },
+  26: { name: "Seattle Seahawks", abbreviation: "sea" },
+  27: { name: "Tampa Bay Buccaneers", abbreviation: "tb" },
+  28: { name: "Washington Commanders", abbreviation: "wsh" },
+  29: { name: "Carolina Panthers", abbreviation: "car" },
+  30: { name: "Jacksonville Jaguars", abbreviation: "jax" },
+  33: { name: "Baltimore Ravens", abbreviation: "bal" },
+  34: { name: "Houston Texans", abbreviation: "hou" },
 };
+
+const positions: Record<number, string> = {
+  1: "QB",
+  2: "RB",
+  3: "WR",
+  4: "TE",
+  5: "K",
+  16: "D/ST",
+};
+
+function ComparisonPlayerCard({
+  player,
+  color,
+}: {
+  player: PlayerData;
+  color: string;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  const nflTeam = nflTeams[player.nflTeamId ?? -1];
+
+  const isDefense = player.positionId === 16;
+
+  const imageUrl = isDefense
+    ? nflTeam
+      ? `https://a.espncdn.com/i/teamlogos/nfl/500/${nflTeam.abbreviation}.png`
+      : null
+    : `https://a.espncdn.com/i/headshots/nfl/players/full/${player.id}.png`;
+
+  return (
+    <div
+      style={{
+        backgroundColor: "#1e293b",
+        border: `2px solid ${color}`,
+        padding: "25px",
+        borderRadius: "15px",
+        display: "flex",
+        alignItems: "center",
+        gap: "20px",
+        flexWrap: "wrap",
+      }}
+    >
+      {imageUrl && !imageFailed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={imageUrl}
+          alt={player.name}
+          width={95}
+          height={95}
+          onError={() => setImageFailed(true)}
+          style={{
+            width: "95px",
+            height: "95px",
+            objectFit: "contain",
+            backgroundColor: "#0f172a",
+            borderRadius: "12px",
+          }}
+        />
+      ) : (
+        <span style={{ fontSize: "50px" }}>🏈</span>
+      )}
+
+      <div style={{ flex: "1 1 150px" }}>
+        <h2 style={{ color: "#ffffff" }}>{player.name}</h2>
+
+        <p style={{ color: "#94a3b8" }}>
+          🏟️ {nflTeam?.name ?? "NFL Team Unavailable"}
+        </p>
+
+        <p>
+          Position:{" "}
+          {positions[player.positionId ?? -1] ?? "Other"}
+        </p>
+
+        <h2 style={{ color, marginTop: "10px" }}>
+          {player.seasonPoints !== null
+            ? player.seasonPoints.toFixed(2)
+            : "N/A"}{" "}
+          PTS
+        </h2>
+
+        <p style={{ color: "#94a3b8" }}>
+          Season Fantasy Points
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function WeeklyComparisonChart({
+  first,
+  second,
+}: {
+  first: PlayerData;
+  second: PlayerData;
+}) {
+  const allScores = [
+    ...first.weeklyStats,
+    ...second.weeklyStats,
+  ];
+
+  const maxPoints = Math.max(
+    1,
+    ...allScores.map((week) =>
+      Math.max(0, week.points)
+    )
+  );
+
+  const getWeek = (player: PlayerData, week: number) =>
+    player.weeklyStats.find((stat) => stat.week === week);
+
+  return (
+    <section
+      style={{
+        marginTop: "30px",
+        backgroundColor: "#1e293b",
+        padding: "25px",
+        borderRadius: "15px",
+      }}
+    >
+      <h2>📊 Weekly Scoring Comparison</h2>
+
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "20px",
+          marginTop: "15px",
+        }}
+      >
+        <span style={{ color: "#22c55e" }}>
+          ● {first.name}
+        </span>
+
+        <span style={{ color: "#a78bfa" }}>
+          ● {second.name}
+        </span>
+      </div>
+
+      <p
+        style={{
+          color: "#94a3b8",
+          fontSize: "13px",
+          marginTop: "10px",
+        }}
+      >
+        Solid bars = actual scores.
+        Lighter bars = projections.
+        Hover over a bar for its exact score.
+      </p>
+
+      <div
+        style={{
+          overflowX: "auto",
+          marginTop: "25px",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            gap: "12px",
+            minWidth: "1000px",
+            alignItems: "flex-end",
+          }}
+        >
+          {Array.from({ length: 18 }, (_, index) => {
+            const week = index + 1;
+
+            const firstScore = getWeek(first, week);
+            const secondScore = getWeek(second, week);
+
+            return (
+              <div
+                key={week}
+                style={{
+                  flex: 1,
+                  textAlign: "center",
+                }}
+              >
+                <div
+                  style={{
+                    height: "190px",
+                    display: "flex",
+                    alignItems: "flex-end",
+                    justifyContent: "center",
+                    gap: "3px",
+                    borderBottom: "2px solid #64748b",
+                  }}
+                >
+                  {[
+                    {
+                      score: firstScore,
+                      color: "#22c55e",
+                      name: first.name,
+                    },
+                    {
+                      score: secondScore,
+                      color: "#a78bfa",
+                      name: second.name,
+                    },
+                  ].map((item) => {
+                    const score = item.score;
+
+                    const positivePoints = Math.max(
+                      0,
+                      score?.points ?? 0
+                    );
+
+                    const height =
+                      (positivePoints / maxPoints) * 180;
+
+                    return (
+                      <div
+                        key={item.name}
+                        title={
+                          score
+                            ? `${item.name} | Week ${week}: ${score.points.toFixed(2)} PTS (${score.type})`
+                            : `${item.name} | Week ${week}: Unavailable`
+                        }
+                        style={{
+                          width: "45%",
+                          height: `${
+                            score
+                              ? Math.max(positivePoints > 0 ? 3 : 0, height)
+                              : 0
+                          }px`,
+                          backgroundColor: item.color,
+                          opacity:
+                            score?.type === "projected"
+                              ? 0.45
+                              : 1,
+                          borderRadius: "5px 5px 0 0",
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+
+                <p
+                  style={{
+                    marginTop: "10px",
+                    color: "#94a3b8",
+                    fontSize: "12px",
+                  }}
+                >
+                  W{week}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <p
+        style={{
+          color: "#94a3b8",
+          fontSize: "12px",
+          marginTop: "15px",
+        }}
+      >
+        Missing weeks have no bar. Negative scores
+        require a separate below-zero scale and are
+        not represented by bar height in this first version.
+      </p>
+    </section>
+  );
+}
 
 function calculateStats(
   player: PlayerData,
@@ -466,7 +771,29 @@ const secondStats = second
           <h2>
             {first.name} vs. {second.name}
           </h2>
+{/* Player comparison cards */}
+<div
+  style={{
+    display: "grid",
+    gridTemplateColumns:
+      "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
+    gap: "20px",
+    marginTop: "25px",
+    marginBottom: "25px",
+  }}
+>
+  <ComparisonPlayerCard
+    key={first.id}
+    player={first}
+    color="#22c55e"
+  />
 
+  <ComparisonPlayerCard
+    key={second.id}
+    player={second}
+    color="#a78bfa"
+  />
+</div>
           <div
             style={{
               display: "grid",
@@ -547,7 +874,10 @@ const secondStats = second
             Green highlights the leading value. Lower standard
             deviation means more consistent scoring.
             Projections are not guaranteed results.
-          </p>
+          </p><WeeklyComparisonChart
+  first={first}
+  second={second}
+/>
         </section>
       )}
     </main>
