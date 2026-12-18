@@ -290,13 +290,19 @@ const weeklyStats = [...projectionMap.values()].sort(
         ? total.appliedTotal
         : null;
 
-    return Response.json(
-      {
-        id: playerId,
-        name: player.fullName ?? "Unknown Player",
-        seasonPoints,
-        weeklyStats,
-      },
+   return Response.json(
+  {
+    id: playerId,
+    name: player.fullName ?? "Unknown Player",
+
+    // Player details
+    positionId: player.defaultPositionId ?? null,
+    nflTeamId: player.proTeamId ?? null,
+
+    // Fantasy statistics
+    seasonPoints,
+    weeklyStats,
+  },
       {
         headers: {
           "Cache-Control": "private, no-store",

@@ -13,10 +13,111 @@ type WeeklyStat = {
 type PlayerData = {
   id: number;
   name: string;
+  positionId: number | null;
+  nflTeamId: number | null;
   seasonPoints: number | null;
   weeklyStats: WeeklyStat[];
 };
+const nflTeams: Record<
+  number,
+  { name: string; abbreviation: string }
+> = {
+  1: { name: "Atlanta Falcons", abbreviation: "atl" },
+  2: { name: "Buffalo Bills", abbreviation: "buf" },
+  3: { name: "Chicago Bears", abbreviation: "chi" },
+  4: { name: "Cincinnati Bengals", abbreviation: "cin" },
+  5: { name: "Cleveland Browns", abbreviation: "cle" },
+  6: { name: "Dallas Cowboys", abbreviation: "dal" },
+  7: { name: "Denver Broncos", abbreviation: "den" },
+  8: { name: "Detroit Lions", abbreviation: "det" },
+  9: { name: "Green Bay Packers", abbreviation: "gb" },
+  10: { name: "Tennessee Titans", abbreviation: "ten" },
+  11: { name: "Indianapolis Colts", abbreviation: "ind" },
+  12: { name: "Kansas City Chiefs", abbreviation: "kc" },
+  13: { name: "Las Vegas Raiders", abbreviation: "lv" },
+  14: { name: "Los Angeles Rams", abbreviation: "lar" },
+  15: { name: "Miami Dolphins", abbreviation: "mia" },
+  16: { name: "Minnesota Vikings", abbreviation: "min" },
+  17: { name: "New England Patriots", abbreviation: "ne" },
+  18: { name: "New Orleans Saints", abbreviation: "no" },
+  19: { name: "New York Giants", abbreviation: "nyg" },
+  20: { name: "New York Jets", abbreviation: "nyj" },
+  21: { name: "Philadelphia Eagles", abbreviation: "phi" },
+  22: { name: "Arizona Cardinals", abbreviation: "ari" },
+  23: { name: "Pittsburgh Steelers", abbreviation: "pit" },
+  24: { name: "Los Angeles Chargers", abbreviation: "lac" },
+  25: { name: "San Francisco 49ers", abbreviation: "sf" },
+  26: { name: "Seattle Seahawks", abbreviation: "sea" },
+  27: { name: "Tampa Bay Buccaneers", abbreviation: "tb" },
+  28: { name: "Washington Commanders", abbreviation: "wsh" },
+  29: { name: "Carolina Panthers", abbreviation: "car" },
+  30: { name: "Jacksonville Jaguars", abbreviation: "jax" },
+  33: { name: "Baltimore Ravens", abbreviation: "bal" },
+  34: { name: "Houston Texans", abbreviation: "hou" },
+};
 
+const positions: Record<number, string> = {
+  1: "QB",
+  2: "RB",
+  3: "WR",
+  4: "TE",
+  5: "K",
+  16: "D/ST",
+};function PlayerPhoto({ player }: { player: PlayerData }) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  const nflTeam = nflTeams[player.nflTeamId ?? -1];
+
+  const imageUrl =
+    player.positionId === 16
+      ? nflTeam
+        ? `https://a.espncdn.com/i/teamlogos/nfl/500/${nflTeam.abbreviation}.png`
+        : null
+      : player.id > 0
+        ? `https://a.espncdn.com/i/headshots/nfl/players/full/${player.id}.png`
+        : null;
+
+  if (!imageUrl || imageFailed) {
+    return (
+      <div
+        style={{
+          width: "110px",
+          height: "110px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: "#0f172a",
+          borderRadius: "15px",
+          fontSize: "45px",
+        }}
+      >
+        🏈
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={imageUrl}
+      alt={
+        player.positionId === 16
+          ? `${player.name} team logo`
+          : `${player.name} headshot`
+      }
+      width={110}
+      height={110}
+      onError={() => setImageFailed(true)}
+      style={{
+        width: "110px",
+        height: "110px",
+        objectFit: "contain",
+        borderRadius: "15px",
+        backgroundColor: "#0f172a",
+      }}
+    />
+  );
+}
 function PlayerProfileContent() {
   const params = useParams<{ id: string }>();
 
@@ -136,10 +237,75 @@ const actualWeeks = weeks.filter(
 
       {!loading && player && (
         <>
-          <div style={{ marginTop: "30px" }}>
-            <h1>🏈 {player.name}</h1>
-            <p>2026 Fantasy Football Season</p>
-          </div>
+          <div
+  style={{
+    display: "flex",
+    alignItems: "center",
+    gap: "25px",
+    backgroundColor: "#1e293b",
+    padding: "25px",
+    borderRadius: "15px",
+    marginTop: "30px",
+    flexWrap: "wrap",
+  }}
+>
+  <PlayerPhoto key={player.id} player={player} />
+
+  <div style={{ flex: "1 1 180px" }}>
+    <h1
+      style={{
+        fontSize: "32px",
+        marginBottom: "10px",
+      }}
+    >
+      {player.name}
+    </h1>
+
+    <p
+      style={{
+        color: "#94a3b8",
+        fontSize: "18px",
+      }}
+    >
+      🏟️{" "}
+      {nflTeams[player.nflTeamId ?? -1]?.name ??
+        "NFL Team Unavailable"}
+    </p>
+
+    <p style={{ marginTop: "8px" }}>
+      🏈 Position:{" "}
+      <strong>
+        {positions[player.positionId ?? -1] ?? "Other"}
+      </strong>
+    </p>
+
+    <p
+      style={{
+        color: "#94a3b8",
+        marginTop: "8px",
+      }}
+    >
+      2026 Fantasy Football Season
+    </p>
+  </div>
+
+  {nflTeams[player.nflTeamId ?? -1] && (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`https://a.espncdn.com/i/teamlogos/nfl/500/${
+        nflTeams[player.nflTeamId ?? -1].abbreviation
+      }.png`}
+      alt="NFL Team Logo"
+      width={75}
+      height={75}
+      style={{
+        width: "75px",
+        height: "75px",
+        objectFit: "contain",
+      }}
+    />
+  )}
+</div>
 
           <div
             style={{
