@@ -197,9 +197,86 @@ for (const stat of stats) {
   }
 }
 
-const weeklyStats = [...weeklyMap.values()].sort(
+// Keep existing actual scores and projections.
+const projectionMap = new Map(weeklyMap);
+
+// Request missing future projections individually.
+const remainingWeeks = [16, 17, 18];
+
+await Promise.all(
+  remainingWeeks.map(async (week) => {
+    // Never overwrite an actual score.
+    if (projectionMap.get(week)?.type === "actual") {
+      return;
+    }
+
+    const filter = {
+      players: {
+        filterIds: {
+          value: [playerId],
+        },
+        filterStatsForSourceIds: {
+          value: [1],
+        },
+        filterStatsForExternalIds: {
+          value: [`2026${week}`],
+        },
+      },
+    };
+
+    try {
+      const url =
+        `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/${leagueId}?view=kona_player_info&scoringPeriodId=${week}`;
+
+      const response = await fetch(url, {
+        headers: {
+          Cookie: `espn_s2=${espnS2}; SWID=${swid}`,
+          Accept: "application/json",
+          "X-Fantasy-Filter": JSON.stringify(filter),
+        },
+        cache: "no-store",
+      });
+
+      if (!response.ok) return;
+
+      const data = await response.json();
+
+      const playerEntry = data.players?.find(
+        (entry: {
+          id?: number;
+          player?: { id?: number };
+        }) =>
+          entry.id === playerId ||
+          entry.player?.id === playerId
+      );
+
+      const projection = playerEntry?.player?.stats?.find(
+        (stat: PlayerStat) =>
+          stat.statSourceId === 1 &&
+          stat.seasonId === 2026 &&
+          stat.statSplitTypeId === 1 &&
+          stat.scoringPeriodId === week &&
+          typeof stat.appliedTotal === "number" &&
+          Number.isFinite(stat.appliedTotal)
+      );
+
+      if (projection) {
+        projectionMap.set(week, {
+          week,
+          points: projection.appliedTotal,
+          type: "projected",
+        });
+      }
+    } catch {
+      // Keep existing data if this projection is unavailable.
+    }
+  })
+);
+
+const weeklyStats = [...projectionMap.values()].sort(
   (a, b) => a.week - b.week
 );
+
 
     const total = (player.stats ?? []).find(
   (stat) =>
