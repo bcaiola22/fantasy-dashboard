@@ -220,7 +220,47 @@ const actualWeeks = weeks.filter(
         0
       ) / actualWeeks.length
     : null;
+// Lowest actual weekly score
+const worstWeek =
+  actualWeeks.length > 0
+    ? actualWeeks.reduce((worst, current) =>
+        current.points < worst.points ? current : worst
+      )
+    : null;
 
+// Number of recorded actual weeks
+const recordedWeeks = actualWeeks.length;
+
+// Standard deviation measures weekly consistency
+const standardDeviation =
+  average !== null && recordedWeeks > 0
+    ? Math.sqrt(
+        actualWeeks.reduce(
+          (sum, stat) =>
+            sum + Math.pow(stat.points - average, 2),
+          0
+        ) / recordedWeeks
+      )
+    : null;
+
+// Lower standard deviation means more consistent scoring
+const consistency =
+  standardDeviation === null
+    ? "N/A"
+    : standardDeviation < 5
+      ? "Very Consistent"
+      : standardDeviation < 10
+        ? "Moderately Consistent"
+        : "Volatile";
+
+// Sum of available projected scores
+const projectedPoints = weeks
+  .filter((stat) => stat.type === "projected")
+  .reduce((sum, stat) => sum + stat.points, 0);
+
+const projectedWeeks = weeks.filter(
+  (stat) => stat.type === "projected"
+).length;
   return (
     <main
       style={{
@@ -317,21 +357,117 @@ const actualWeeks = weeks.filter(
           >
             <h2>🔥 Season Fantasy Points</h2>
 
-            <h1 style={{ color: "#22c55e" }}>
-              {player.seasonPoints !== null
-                ? player.seasonPoints.toFixed(2)
-                : "N/A"}
-            </h1>
-          </div>
+            {/* Advanced Player Statistics */}
+<section
+  style={{
+    marginTop: "25px",
+    marginBottom: "25px",
+  }}
+>
+  <h2 style={{ marginBottom: "20px" }}>
+    📊 Advanced Player Analytics
+  </h2>
 
-          <div
-            style={{
-              background: "#1e293b",
-              borderRadius: "12px",
-              padding: "20px",
-              marginTop: "20px",
-            }}
-          >
+  <div
+    style={{
+      display: "grid",
+      gridTemplateColumns:
+        "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+      gap: "15px",
+    }}
+  >
+    {[
+      {
+        title: "🏆 Best Week",
+        value: bestWeek
+          ? `${bestWeek.points.toFixed(2)} PTS`
+          : "N/A",
+        detail: bestWeek
+          ? `Week ${bestWeek.week}`
+          : "No actual scores",
+      },
+      {
+        title: "📉 Worst Week",
+        value: worstWeek
+          ? `${worstWeek.points.toFixed(2)} PTS`
+          : "N/A",
+        detail: worstWeek
+          ? `Week ${worstWeek.week}`
+          : "No actual scores",
+      },
+      {
+        title: "📊 Average Points",
+        value:
+          average !== null
+            ? `${average.toFixed(2)} PTS`
+            : "N/A",
+        detail: "Per recorded actual week",
+      },
+      {
+        title: "🎯 Consistency",
+        value: consistency,
+        detail:
+          standardDeviation !== null
+            ? `Std. Dev: ${standardDeviation.toFixed(2)}`
+            : "No actual scores",
+      },
+      {
+        title: "🏈 Recorded Weeks",
+        value: `${recordedWeeks}`,
+        detail: "Weeks with actual scores",
+      },
+      {
+        title: "🔮 Future Projections",
+        value: projectedWeeks
+          ? `${projectedPoints.toFixed(2)} PTS`
+          : "N/A",
+        detail: `${projectedWeeks} projected weeks`,
+      },
+    ].map((stat) => (
+      <div
+        key={stat.title}
+        style={{
+          padding: "22px",
+          backgroundColor: "#1e293b",
+          borderRadius: "12px",
+          border: "1px solid #334155",
+        }}
+      >
+        <h3
+          style={{
+            fontSize: "16px",
+            color: "#94a3b8",
+            marginBottom: "12px",
+          }}
+        >
+          {stat.title}
+        </h3>
+
+        <p
+          style={{
+            fontSize: "25px",
+            fontWeight: "bold",
+            color: "#22c55e",
+            overflowWrap: "anywhere",
+          }}
+        >
+          {stat.value}
+        </p>
+
+        <p
+          style={{
+            fontSize: "13px",
+            marginTop: "8px",
+            color: "#94a3b8",
+          }}
+        >
+          {stat.detail}
+        </p>
+      </div>
+    ))}
+  </div>
+</section>
+          
             <h2>📊 Weekly Performance</h2>
 {/* Weekly fantasy points chart */}
 <div
