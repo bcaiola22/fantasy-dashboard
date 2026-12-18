@@ -97,7 +97,56 @@ export async function GET(
       );
     }
 
-    const stats = player.stats ?? [];
+    // Request detailed player statistics for all 18 weeks.
+
+const playerFilter = {
+  players: {
+    filterIds: {
+      value: [playerId],
+    },
+    filterStatsForTopScoringPeriodIds: {
+      value: 18,
+      additionalValue: [
+        "002026",
+        "102026",
+      ],
+    },
+  },
+};
+
+const playerUrl =
+  `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/${leagueId}?view=kona_playercard`;
+
+const playerResponse = await fetch(playerUrl, {
+  headers: {
+    Cookie: `espn_s2=${espnS2}; SWID=${swid}`,
+    Accept: "application/json",
+    "X-Fantasy-Filter": JSON.stringify(playerFilter),
+  },
+  cache: "no-store",
+});
+
+if (!playerResponse.ok) {
+  return Response.json(
+    { error: "Unable to retrieve detailed player statistics" },
+    { status: 502 }
+  );
+}
+
+const playerData = await playerResponse.json();
+
+const detailedPlayer = playerData.players?.find(
+  (entry: {
+    id?: number;
+    player?: { id?: number };
+  }) =>
+    entry.id === playerId ||
+    entry.player?.id === playerId
+)?.player;
+
+const stats: PlayerStat[] = Array.isArray(detailedPlayer?.stats)
+  ? detailedPlayer.stats
+  : [];
 
     const weeklyMap = new Map<number, number>();
 
@@ -125,12 +174,12 @@ export async function GET(
         points,
       }));
 
-    const total = stats.find(
-      (stat) =>
-        stat.statSourceId === 0 &&
-        stat.statSplitTypeId === 0 &&
-        stat.scoringPeriodId === 0
-    );
+    const total = (player.stats ?? []).find(
+  (stat) =>
+    stat.statSourceId === 0 &&
+    stat.statSplitTypeId === 0 &&
+    stat.scoringPeriodId === 0
+);
 
     const seasonPoints =
       typeof total?.appliedTotal === "number"
