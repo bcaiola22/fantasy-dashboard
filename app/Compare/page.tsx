@@ -27,7 +27,10 @@ type PlayerData = {
   weeklyStats: WeeklyStat[];
 };
 
-function calculateStats(player: PlayerData) {
+function calculateStats(
+  player: PlayerData,
+  excludedWeek: number | null = null
+) {
   const actual = player.weeklyStats.filter(
     (week) => week.type === "actual"
   );
@@ -38,28 +41,38 @@ function calculateStats(player: PlayerData) {
 
   const values = actual.map((week) => week.points);
 
-  const average = values.length
-    ? values.reduce((sum, value) => sum + value, 0) /
-      values.length
-    : null;
+  const adjustedValues = actual
+    .filter((week) => week.week !== excludedWeek)
+    .map((week) => week.points);
 
-  const deviation =
-    average !== null
-      ? Math.sqrt(
-          values.reduce(
-            (sum, value) =>
-              sum + Math.pow(value - average, 2),
-            0
-          ) / values.length
-        )
+  function getAverage(numbers: number[]) {
+    return numbers.length
+      ? numbers.reduce((sum, n) => sum + n, 0) /
+          numbers.length
       : null;
+  }
+
+  function getDeviation(numbers: number[]) {
+    const avg = getAverage(numbers);
+
+    if (avg === null) return null;
+
+    return Math.sqrt(
+      numbers.reduce(
+        (sum, n) => sum + Math.pow(n - avg, 2),
+        0
+      ) / numbers.length
+    );
+  }
 
   return {
     season: player.seasonPoints,
-    average,
+    average: getAverage(values),
+    adjustedAverage: getAverage(adjustedValues),
     best: values.length ? Math.max(...values) : null,
     worst: values.length ? Math.min(...values) : null,
-    consistency: deviation,
+    consistency: getDeviation(values),
+    adjustedConsistency: getDeviation(adjustedValues),
     projected: projected.length
       ? projected.reduce(
           (sum, week) => sum + week.points,
@@ -76,7 +89,11 @@ export default function ComparePage() {
 
   const [first, setFirst] = useState<PlayerData | null>(null);
   const [second, setSecond] = useState<PlayerData | null>(null);
+const [firstExcludedWeek, setFirstExcludedWeek] =
+  useState<number | null>(null);
 
+const [secondExcludedWeek, setSecondExcludedWeek] =
+  useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingPlayers, setLoadingPlayers] = useState(true);
   const [error, setError] = useState("");
@@ -160,9 +177,11 @@ export default function ComparePage() {
     }
 
     setLoading(true);
-    setError("");
-    setFirst(null);
-    setSecond(null);
+setError("");
+setFirst(null);
+setSecond(null);
+setFirstExcludedWeek(null);
+setSecondExcludedWeek(null);
 
     try {
       const [firstResponse, secondResponse] =
@@ -196,25 +215,56 @@ export default function ComparePage() {
     }
   }
 
-  const firstStats = first ? calculateStats(first) : null;
-  const secondStats = second ? calculateStats(second) : null;
+const firstStats = first
+  ? calculateStats(first, firstExcludedWeek)
+  : null;
+
+const secondStats = second
+  ? calculateStats(second, secondExcludedWeek)
+  : null;
 
   const metrics = [
-    { label: "Season Points", key: "season", higher: true },
-    { label: "Average Points", key: "average", higher: true },
-    { label: "Best Week", key: "best", higher: true },
-    { label: "Worst Week", key: "worst", higher: true },
-    {
-      label: "Consistency (Std. Dev.)",
-      key: "consistency",
-      higher: false,
-    },
-    {
-      label: "Future Projections",
-      key: "projected",
-      higher: true,
-    },
-  ] as const;
+  {
+    label: "Season Points",
+    key: "season",
+    higher: true,
+  },
+  {
+    label: "Average Points",
+    key: "average",
+    higher: true,
+  },
+  {
+    label: "Adjusted Average (Missed Weeks Excluded)",
+    key: "adjustedAverage",
+    higher: true,
+  },
+  {
+    label: "Best Week",
+    key: "best",
+    higher: true,
+  },
+  {
+    label: "Worst Week",
+    key: "worst",
+    higher: true,
+  },
+  {
+    label: "Consistency (Std. Dev.)",
+    key: "consistency",
+    higher: false,
+  },
+  {
+    label: "Adjusted Consistency (Std. Dev.)",
+    key: "adjustedConsistency",
+    higher: false,
+  },
+  {
+    label: "Future Projections",
+    key: "projected",
+    higher: true,
+  },
+] as const;
 
   function format(value: number | null) {
     return value === null ? "N/A" : value.toFixed(2);
@@ -235,70 +285,159 @@ export default function ComparePage() {
       </h1>
 
       <p>Compare players using PJP BOYS fantasy scoring.</p>
-
-      <div
-        style={{
-          background: "#1e293b",
-          padding: "25px",
-          borderRadius: "12px",
-          marginTop: "25px",
-        }}
-      >
-        <div
+<div
+  style={{
+    background: "#1e293b",
+    padding: "25px",
+    borderRadius: "12px",
+    marginTop: "25px",
+  }}
+>
+  <div
+    style={{
+      display: "grid",
+      gridTemplateColumns:
+        "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
+      gap: "20px",
+    }}
+  >
+    {[
+      {
+        label: "Player 1",
+        value: firstId,
+        setter: (id: string) => {
+          setFirstId(id);
+          setFirstExcludedWeek(null);
+          setFirst(null);
+        },
+      },
+      {
+        label: "Player 2",
+        value: secondId,
+        setter: (id: string) => {
+          setSecondId(id);
+          setSecondExcludedWeek(null);
+          setSecond(null);
+        },
+      },
+    ].map((selector) => (
+      <div key={selector.label}>
+        <label
+          htmlFor={selector.label}
           style={{
-            display: "grid",
-            gridTemplateColumns:
-              "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
-            gap: "20px",
+            display: "block",
+            marginBottom: "8px",
           }}
         >
-          {[
-            {
-              label: "Player 1",
-              value: firstId,
-              setter: setFirstId,
-            },
-            {
-              label: "Player 2",
-              value: secondId,
-              setter: setSecondId,
-            },
-          ].map((selector) => (
-            <div key={selector.label}>
-              <label
-                htmlFor={selector.label}
-                style={{ display: "block", marginBottom: "8px" }}
-              >
-                {selector.label}
-              </label>
+          {selector.label}
+        </label>
 
-              <select
-                id={selector.label}
-                value={selector.value}
-                onChange={(event) =>
-                  selector.setter(event.target.value)
-                }
-                disabled={loadingPlayers}
-                style={{
-                  width: "100%",
-                  padding: "12px",
-                  background: "#0f172a",
-                  color: "white",
-                  border: "1px solid #475569",
-                  borderRadius: "8px",
-                }}
-              >
-                <option value="">Select a player</option>
+        <select
+          id={selector.label}
+          value={selector.value}
+          onChange={(event) =>
+            selector.setter(event.target.value)
+          }
+          disabled={loadingPlayers}
+          style={{
+            width: "100%",
+            padding: "12px",
+            background: "#0f172a",
+            color: "white",
+            border: "1px solid #475569",
+            borderRadius: "8px",
+          }}
+        >
+          <option value="">Select a player</option>
 
-                {players.map((player) => (
-                  <option key={player.id} value={player.id}>
-                    {player.name} ({player.position})
-                  </option>
-                ))}
-              </select>
-            </div>
+          {players.map((player) => (
+            <option key={player.id} value={player.id}>
+              {player.name} ({player.position})
+            </option>
           ))}
-        </div>
+        </select>
+      </div>
+    ))}
+  </div>
+      <div
+  style={{
+    display: "grid",
+    gridTemplateColumns:
+      "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
+    gap: "20px",
+    marginTop: "20px",
+  }}
+>
+  {[
+    {
+      player: first,
+      label: "Player 1",
+      value: firstExcludedWeek,
+      setter: setFirstExcludedWeek,
+    },
+    {
+      player: second,
+      label: "Player 2",
+      value: secondExcludedWeek,
+      setter: setSecondExcludedWeek,
+    },
+  ].map((item) => (
+    <div key={item.label}>
+      <label
+        style={{ display: "block", marginBottom: "8px" }}
+      >
+        Confirmed missed week: {item.label}
+      </label>
+
+      <select
+        aria-label={`Confirmed missed week for ${item.label}`}
+        value={item.value ?? ""}
+        onChange={(event) =>
+          item.setter(
+            event.target.value === ""
+              ? null
+              : Number(event.target.value)
+          )
+        }
+        disabled={!item.player}
+        style={{
+          width: "100%",
+          padding: "12px",
+          background: "#0f172a",
+          color: "white",
+          border: "1px solid #475569",
+          borderRadius: "8px",
+        }}
+      >
+        <option value="">None</option>
+
+        {item.player?.weeklyStats
+          .filter(
+            (week) =>
+              week.type === "actual" &&
+              week.points === 0
+          )
+          .map((week) => (
+            <option key={week.week} value={week.week}>
+              Week {week.week}
+            </option>
+          ))}
+      </select>
+    </div>
+  ))}
+</div>
+
+<p
+  style={{
+    color: "#94a3b8",
+    marginTop: "12px",
+    fontSize: "13px",
+  }}
+>
+  Only select a week when you have confirmed the player
+  missed that game. A zero score alone does not prove
+  the player was inactive.
+</p>
 
         <button
           type="button"
@@ -322,7 +461,7 @@ export default function ComparePage() {
         {error && <p role="alert">{error}</p>}
       </div>
 
-      {first && second && firstStats && secondStats && (
+      {first !== null && second !== null && firstStats !== null && secondStats !== null && (
         <section style={{ marginTop: "30px" }}>
           <h2>
             {first.name} vs. {second.name}
