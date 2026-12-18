@@ -106,13 +106,18 @@ const playerFilter = {
     filterIds: {
       value: [playerId],
     },
-    filterStatsForTopScoringPeriodIds: {
-      value: 18,
-      additionalValue: [
-        "002026",
-        "102026",
-      ],
-    },
+   filterStatsForTopScoringPeriodIds: {
+  value: 18,
+  additionalValue: [
+    "002026",
+    "102026",
+    "11202615",
+    "11202616",
+    "11202617",
+    "11202618",
+  ],
+},
+
   },
 };
 
