@@ -356,7 +356,18 @@ const projectedWeeks = weeks.filter(
             }}
           >
             <h2>🔥 Season Fantasy Points</h2>
-
+<h1
+  style={{
+    color: "#22c55e",
+    fontSize: "36px",
+    marginTop: "10px",
+    marginBottom: "20px",
+  }}
+>
+  {player.seasonPoints !== null
+    ? player.seasonPoints.toFixed(2)
+    : "N/A"}
+</h1>
             {/* Advanced Player Statistics */}
 <section
   style={{
