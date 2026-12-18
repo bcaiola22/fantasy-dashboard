@@ -69,22 +69,37 @@ function PlayerProfileContent() {
   const weeks = player?.weeklyStats ?? [];
 
   // Always display all 18 NFL weeks.
-const displayWeeks = Array.from(
-  { length: 18 },
-  (_, index) => {
-    const weekNumber = index + 1;
+  const displayWeeks = Array.from(
+    { length: 18 },
+    (_, index) => {
+      const weekNumber = index + 1;
 
-    const existingWeek = weeks.find(
-      (stat) => stat.week === weekNumber
-    );
+      const existingWeek = weeks.find(
+        (stat) => stat.week === weekNumber
+      );
 
-    return {
-      week: weekNumber,
-      points: existingWeek?.points ?? null,
-      type: existingWeek?.type ?? "unavailable",
-    };
-  }
-);
+      return {
+        week: weekNumber,
+        points: existingWeek?.points ?? null,
+        type: existingWeek?.type ?? "unavailable",
+      };
+    }
+  );
+
+  // Chart scaling for positive and negative fantasy scores.
+  const chartMaxPositive = Math.max(
+    1,
+    ...displayWeeks.map((week) =>
+      week.points !== null ? Math.max(0, week.points) : 0
+    )
+  );
+
+  const chartMaxNegative = Math.max(
+    1,
+    ...displayWeeks.map((week) =>
+      week.points !== null ? Math.max(0, -week.points) : 0
+    )
+  );
 
 const actualWeeks = weeks.filter(
   (stat) => stat.type === "actual"
@@ -152,7 +167,173 @@ const actualWeeks = weeks.filter(
             }}
           >
             <h2>📊 Weekly Performance</h2>
+{/* Weekly fantasy points chart */}
+<div
+  style={{
+    backgroundColor: "#0f172a",
+    borderRadius: "12px",
+    padding: "20px",
+    marginTop: "20px",
+    marginBottom: "25px",
+  }}
+>
+  <h3 style={{ marginBottom: "10px" }}>
+    📈 Season Scoring Chart
+  </h3>
 
+  <div
+    style={{
+      display: "flex",
+      gap: "20px",
+      flexWrap: "wrap",
+      marginBottom: "20px",
+      fontSize: "14px",
+    }}
+  >
+    <span style={{ color: "#22c55e" }}>
+      ● Actual Points
+    </span>
+
+    <span style={{ color: "#60a5fa" }}>
+      ● Projected Points
+    </span>
+
+    <span style={{ color: "#94a3b8" }}>
+      ● Unavailable
+    </span>
+  </div>
+
+  <div
+    style={{
+      overflowX: "auto",
+      paddingBottom: "10px",
+    }}
+  >
+    <div
+      style={{
+        display: "flex",
+        gap: "8px",
+        minWidth: "900px",
+        alignItems: "flex-end",
+      }}
+    >
+      {displayWeeks.map((week) => {
+        const hasPoints = week.points !== null;
+        const points = week.points ?? 0;
+
+        const color =
+          week.type === "actual"
+            ? "#22c55e"
+            : week.type === "projected"
+              ? "#60a5fa"
+              : "#64748b";
+
+        const positiveHeight =
+          hasPoints && points > 0
+            ? (points / chartMaxPositive) * 150
+            : 0;
+
+        const negativeHeight =
+          hasPoints && points < 0
+            ? (Math.abs(points) / chartMaxNegative) * 45
+            : 0;
+
+        return (
+          <div
+            key={week.week}
+            title={`Week ${week.week}: ${
+              hasPoints
+                ? `${points.toFixed(2)} points (${week.type})`
+                : "Unavailable"
+            }`}
+            aria-label={`Week ${week.week}: ${
+              hasPoints
+                ? `${points.toFixed(2)} fantasy points, ${week.type}`
+                : "No data available"
+            }`}
+            style={{
+              flex: "1 0 42px",
+              textAlign: "center",
+            }}
+          >
+            {/* Positive scoring area */}
+            <div
+              style={{
+                height: "150px",
+                display: "flex",
+                alignItems: "flex-end",
+                justifyContent: "center",
+              }}
+            >
+              <div
+                style={{
+                  width: "75%",
+                  height: `${positiveHeight}px`,
+                  backgroundColor: color,
+                  borderRadius: "5px 5px 0 0",
+                }}
+              />
+            </div>
+
+            {/* Zero baseline */}
+            <div
+              style={{
+                height: "2px",
+                backgroundColor: "#64748b",
+              }}
+            />
+
+            {/* Negative scoring area */}
+            <div
+              style={{
+                height: "45px",
+                display: "flex",
+                alignItems: "flex-start",
+                justifyContent: "center",
+              }}
+            >
+              {negativeHeight > 0 ? (
+                <div
+                  style={{
+                    width: "75%",
+                    height: `${negativeHeight}px`,
+                    backgroundColor: color,
+                    borderRadius: "0 0 5px 5px",
+                  }}
+                />
+              ) : !hasPoints ? (
+                <span style={{ color: "#94a3b8" }}>
+                  ·
+                </span>
+              ) : null}
+            </div>
+
+            <p
+              style={{
+                color: "#94a3b8",
+                fontSize: "12px",
+                marginTop: "6px",
+              }}
+            >
+              W{week.week}
+            </p>
+          </div>
+        );
+      })}
+    </div>
+  </div>
+
+  <p
+    style={{
+      color: "#94a3b8",
+      fontSize: "12px",
+      marginTop: "12px",
+    }}
+  >
+    Bar heights represent fantasy points. Hover over a bar
+    to see its exact score. Scroll horizontally on smaller screens.
+  </p>
+</div>
             {weeks.length === 0 ? (
               <p>
                 Weekly scoring data is not available from
