@@ -113,16 +113,39 @@ export default function RecordBookPage() {
     if (!data || managerA) return;
     const find = (name: string) =>
       data.standings.find((s) => s.manager.toLowerCase().includes(name))?.ownerId;
-    setManagerA(find("caiola") ?? data.standings[0]?.ownerId ?? "");
-    setManagerB(find("malantonio") ?? data.standings[1]?.ownerId ?? "");
+        const params = new URLSearchParams(window.location.search);
+    const valid = (id: string | null) =>
+      id && data.standings.some((s) => s.ownerId === id) ? id : undefined;
+
+    setManagerA(valid(params.get("a")) ?? find("caiola") ?? data.standings[0]?.ownerId ?? "");
+    setManagerB(valid(params.get("b")) ?? find("malantonio") ?? data.standings[1]?.ownerId ?? "");
   }, [data, managerA]);
   
   const [careerId, setCareerId] = useState("");
 
+    const [copied, setCopied] = useState("");
+
   useEffect(() => {
     if (!data || careerId) return;
+        const params = new URLSearchParams(window.location.search);
+    const shared = params.get("career");
     const me = data.standings.find((s) => s.manager.toLowerCase().includes("caiola"));
-    setCareerId(me?.ownerId ?? data.standings[0]?.ownerId ?? "");
+
+    setCareerId(
+      (shared && data.standings.some((s) => s.ownerId === shared) ? shared : undefined) ??
+        me?.ownerId ??
+        data.standings[0]?.ownerId ??
+        ""
+    );
+
+    // Jump to the shared section once the page has loaded.
+    if (window.location.hash) {
+      setTimeout(() => {
+        document
+          .getElementById(window.location.hash.slice(1))
+          ?.scrollIntoView({ behavior: "smooth" });
+      }, 300);
+    }
   }, [data, careerId]);
 
   useEffect(() => {
@@ -189,6 +212,26 @@ export default function RecordBookPage() {
     "Runner-up": { label: "🥈 Runner-up", color: "#cbd5e1" },
     "Made Playoffs": { label: "🎟️ Playoffs", color: "#22c55e" },
     "Missed Playoffs": { label: "❌ Missed", color: "#94a3b8" },
+  };
+  const copyLink = async (params: Record<string, string>, section: string) => {
+    const url = `${window.location.origin}/record-book?${new URLSearchParams(params).toString()}#${section}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(section);
+      setTimeout(() => setCopied(""), 2000);
+    } catch {
+      window.prompt("Copy this link:", url);
+    }
+  };
+
+  const shareButton = {
+    backgroundColor: "#334155",
+    color: "white",
+    border: "1px solid #475569",
+    borderRadius: "8px",
+    padding: "10px 14px",
+    fontSize: "15px",
+    cursor: "pointer",
   };
 
   const selectStyle = {
@@ -477,7 +520,7 @@ export default function RecordBookPage() {
             </div>
 
                              {/* Manager Careers */}
-            <h2 style={{ marginTop: "40px" }}>👤 Manager Careers</h2>
+                        <h2 id="career" style={{ marginTop: "40px" }}>👤 Manager Careers</h2>
 
             <select
               value={careerId}
@@ -490,6 +533,13 @@ export default function RecordBookPage() {
                 </option>
               ))}
             </select>
+            
+            <button
+              onClick={() => copyLink({ career: careerId }, "career")}
+              style={{ ...shareButton, marginLeft: "10px" }}
+            >
+              {copied === "career" ? "✅ Link copied!" : "🔗 Copy Link"}
+            </button>
 
             {career && (
               <div style={{ ...card("#a78bfa"), marginTop: "15px" }}>
@@ -679,7 +729,7 @@ export default function RecordBookPage() {
             </div>
 
                         {/* Head-to-Head */}
-            <h2 style={{ marginTop: "40px" }}>⚔️ Head-to-Head</h2>
+                        <h2 id="h2h" style={{ marginTop: "40px" }}>⚔️ Head-to-Head</h2>
             <p style={{ color: "#94a3b8" }}>
               Regular season and playoffs. Consolation games excluded.
             </p>
@@ -701,6 +751,13 @@ export default function RecordBookPage() {
                     </option>
                   ))}
                 </select>
+                
+                <button
+                  onClick={() => copyLink({ a: managerA, b: managerB }, "h2h")}
+                  style={shareButton}
+                >
+                  {copied === "h2h" ? "✅ Link copied!" : "🔗 Copy Link"}
+                </button>
 
                 <strong style={{ fontSize: "20px", color: "#ef4444" }}>VS</strong>
 
