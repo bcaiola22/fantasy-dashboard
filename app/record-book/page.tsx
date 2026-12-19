@@ -751,13 +751,6 @@ export default function RecordBookPage() {
                     </option>
                   ))}
                 </select>
-                
-                <button
-                  onClick={() => copyLink({ a: managerA, b: managerB }, "h2h")}
-                  style={shareButton}
-                >
-                  {copied === "h2h" ? "✅ Link copied!" : "🔗 Copy Link"}
-                </button>
 
                 <strong style={{ fontSize: "20px", color: "#ef4444" }}>VS</strong>
 
@@ -768,6 +761,12 @@ export default function RecordBookPage() {
                     </option>
                   ))}
                 </select>
+                             <button
+               onClick={() => copyLink({ a: managerA, b: managerB }, "h2h")}
+               style={shareButton}
+             >
+               {copied === "h2h" ? "✅ Link copied!" : "🔗 Copy Link"}
+             </button>
               </div>
 
               {managerA === managerB ? (
