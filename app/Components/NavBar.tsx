@@ -23,6 +23,8 @@ export default function NavBar() {
       <Link href="/Compare">⚔️ Player Comparison</Link>
 
       <Link href="/Records">🏆 League Records</Link>
+
+      <Link href="/record-book">📖 Record Book</Link>
     </nav>
   );
 }
