@@ -16,6 +16,9 @@ type Pick = {
   teamId: number;
   finishRank: number | null;
   value: number | null;
+    posDraftRank: number | null;
+  posFinishRank: number | null;
+  posValue: number | null;
 };
 
 type DraftData = {
@@ -78,18 +81,18 @@ export default function DraftHistoryPage() {
   }, [year]);
 
   const board = data?.board ?? [];
-  const scored = board.filter((p) => p.value !== null);
+  const scored = board.filter((p) => p.posValue !== null);
 
   // Steals: best value, skipping kickers and defenses.
   const steals = [...scored]
     .filter((p) => p.position !== "K" && p.position !== "D/ST")
-    .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
+    .sort((a, b) => (b.posValue ?? 0) - (a.posValue ?? 0))
     .slice(0, 5);
 
   // Busts: worst value among early picks (rounds 1–5).
   const busts = [...scored]
     .filter((p) => p.round <= 5)
-    .sort((a, b) => (a.value ?? 0) - (b.value ?? 0))
+    .sort((a, b) => (a.posValue ?? 0) - (b.posValue ?? 0))
     .slice(0, 5);
 
   // Draft grades: total points from each team's drafted players.
@@ -116,7 +119,7 @@ export default function DraftHistoryPage() {
     teamFilter === "all" ? board : board.filter((p) => String(p.teamId) === teamFilter);
 
   const valueColor = (v: number | null) =>
-    v === null ? "#94a3b8" : v >= 20 ? "#22c55e" : v <= -20 ? "#ef4444" : "white";
+    v === null ? "#94a3b8" : v >= 10 ? "#22c55e" : v <= -10 ? "#ef4444" : "white";
 
   const gradeColor = (g: string) =>
     g.startsWith("A") ? "#22c55e" : g.startsWith("B") ? "#60a5fa" : g.startsWith("C") ? "#eab308" : "#ef4444";
@@ -174,7 +177,7 @@ export default function DraftHistoryPage() {
                     </strong>{" "}
                     <span style={{ color: "#94a3b8" }}>({p.position})</span>
                     <p style={{ color: "#22c55e" }}>
-                      Drafted #{p.overall} → finished #{p.finishRank} · {p.points?.toFixed(1)} pts
+                                            Drafted {p.position}{p.posDraftRank} → finished {p.position}{p.posFinishRank} · {p.points?.toFixed(1)} pts
                     </p>
                     <p style={{ color: "#94a3b8", fontSize: "14px" }}>
                       {p.team} · {pickLabel(p)}
@@ -193,7 +196,7 @@ export default function DraftHistoryPage() {
                     </strong>{" "}
                     <span style={{ color: "#94a3b8" }}>({p.position})</span>
                     <p style={{ color: "#ef4444" }}>
-                      Drafted #{p.overall} → finished #{p.finishRank} · {p.points?.toFixed(1)} pts
+                                           Drafted {p.position}{p.posDraftRank} → finished {p.position}{p.posFinishRank} · {p.points?.toFixed(1)} pts
                     </p>
                     <p style={{ color: "#94a3b8", fontSize: "14px" }}>
                       {p.team} · {pickLabel(p)}
@@ -253,7 +256,7 @@ export default function DraftHistoryPage() {
               </select>
             </label>
             <p style={{ color: "#94a3b8", marginTop: "8px", fontSize: "14px" }}>
-              Value = draft position minus finish rank. 🟢 +20 or better is a steal, 🔴 −20 or worse is a bust.
+                            Value = position draft rank minus position finish rank. 🟢 +10 or better is a steal, 🔴 −10 or worse is a bust.
             </p>
 
             <div style={{ overflowX: "auto", marginTop: "15px" }}>
@@ -267,7 +270,7 @@ export default function DraftHistoryPage() {
               >
                 <thead>
                   <tr style={{ color: "#94a3b8", textAlign: "left" }}>
-                    {["Pick", "Rd", "Player", "Pos", "Team", "Points", "Finish", "Value"].map((h) => (
+                    {["Pick", "Rd", "Player", "Pos", "Team", "Points", "Pos Rank", "Value"].map((h) => (
                       <th key={h} style={{ padding: "10px" }}>
                         {h}
                       </th>
@@ -283,9 +286,11 @@ export default function DraftHistoryPage() {
                       <td style={{ padding: "10px" }}>{p.position}</td>
                       <td style={{ padding: "10px" }}>{p.team}</td>
                       <td style={{ padding: "10px" }}>{p.points !== null ? p.points.toFixed(1) : "—"}</td>
-                      <td style={{ padding: "10px" }}>{p.finishRank ? `#${p.finishRank}` : "—"}</td>
-                      <td style={{ padding: "10px", color: valueColor(p.value), fontWeight: "bold" }}>
-                        {p.value === null ? "—" : p.value > 0 ? `+${p.value}` : p.value}
+                      <td style={{ padding: "10px" }}>{p.posDraftRank && p.posFinishRank
+                          ? `${p.position}${p.posDraftRank} → ${p.position}${p.posFinishRank}`
+                          : "—"}</td>
+                      <td style={{ padding: "10px", color: valueColor(p.posValue), fontWeight: "bold" }}>
+                        {p.posValue === null ? "—" : p.posValue > 0 ? `+${p.posValue}` : p.posValue}
                       </td>
                     </tr>
                   ))}

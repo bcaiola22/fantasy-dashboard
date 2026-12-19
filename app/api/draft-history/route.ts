@@ -192,6 +192,18 @@ export async function GET(request: Request) {
       .sort((a, b) => (b.points ?? 0) - (a.points ?? 0));
 
     const finishRank = new Map(ranked.map((p, i) => [p.overall, i + 1]));
+    // Position ranks: drafted as RB12, finished as RB3, etc.
+    const posDraftRank = new Map<number, number>();
+    const posFinishRank = new Map<number, number>();
+
+    for (const pos of new Set(board.map((p) => p.position))) {
+      const group = board.filter((p) => p.position === pos);
+      group.forEach((p, i) => posDraftRank.set(p.overall, i + 1));
+      [...group]
+        .filter((p) => p.points !== null)
+        .sort((a, b) => (b.points ?? 0) - (a.points ?? 0))
+        .forEach((p, i) => posFinishRank.set(p.overall, i + 1));
+    }
 
     const withValue = board.map((p) => {
       const finish = finishRank.get(p.overall) ?? null;
@@ -199,6 +211,12 @@ export async function GET(request: Request) {
         ...p,
         finishRank: finish,
         value: finish !== null ? p.overall - finish : null,
+                posDraftRank: posDraftRank.get(p.overall) ?? null,
+        posFinishRank: posFinishRank.get(p.overall) ?? null,
+        posValue:
+          posFinishRank.has(p.overall)
+            ? posDraftRank.get(p.overall)! - posFinishRank.get(p.overall)!
+            : null,
       };
     });
 
