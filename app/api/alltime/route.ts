@@ -11,6 +11,7 @@ type Team = {
   location?: string;
   nickname?: string;
   primaryOwner?: string;
+    playoffSeed?: number;
   owners?: string[];
   record?: {
     overall?: {
@@ -48,6 +49,16 @@ type ManagerStats = {
   playoffWins: number;
   playoffLosses: number;
   playoffPoints: number;
+    history: {
+    year: number;
+    team: string;
+    wins: number;
+    losses: number;
+    ties: number;
+    pointsFor: number;
+    seed: number | null;
+    result: string;
+  }[];
 };
 
 const YEARS = [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
@@ -282,6 +293,7 @@ export async function GET() {
         playoffWins: 0,
         playoffLosses: 0,
         playoffPoints: 0,
+        history: [],
       };
 
       stats.seasons += 1;
@@ -289,7 +301,16 @@ export async function GET() {
       stats.losses += r?.losses ?? 0;
       stats.ties += r?.ties ?? 0;
       stats.pointsFor += r?.pointsFor ?? 0;
-      stats.latestTeam = teamName(t.id);
+            stats.history.push({
+        year,
+        team: teamName(t.id),
+        wins: r?.wins ?? 0,
+        losses: r?.losses ?? 0,
+        ties: r?.ties ?? 0,
+        pointsFor: r?.pointsFor ?? 0,
+        seed: t.playoffSeed ?? null,
+        result: "Missed Playoffs",
+      });
       stats.manager = managerName(ownerId);
 
       managers.set(ownerId, stats);
@@ -331,6 +352,10 @@ export async function GET() {
           if (!stats) continue;
 
           if (!stats.playoffYears.includes(year)) stats.playoffYears.push(year);
+                    const season = stats.history.find((h) => h.year === year);
+          if (season && season.result === "Missed Playoffs") {
+            season.result = "Made Playoffs";
+          }
           if (s.pts > s.opp) stats.playoffWins += 1;
           else if (s.pts < s.opp) stats.playoffLosses += 1;
           stats.playoffPoints += s.pts;
@@ -383,10 +408,16 @@ export async function GET() {
         champ.titles += 1;
         champ.finals += 1;
         champ.championYears.push(year);
+                const champSeason = champ.history.find((h) => h.year === year);
+        if (champSeason) champSeason.result = "Champion";
       }
 
       const runner = managers.get(runnerOwner);
-      if (runner) runner.finals += 1;
+            if (runner) {
+        runner.finals += 1;
+        const runnerSeason = runner.history.find((h) => h.year === year);
+        if (runnerSeason) runnerSeason.result = "Runner-up";
+      }
 
       champions.push({
         year,

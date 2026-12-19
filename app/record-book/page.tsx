@@ -28,6 +28,16 @@ type Standing = {
   playoffWins: number;
   playoffLosses: number;
   playoffWinPercentage: number;
+    history: {
+    year: number;
+    team: string;
+    wins: number;
+    losses: number;
+    ties: number;
+    pointsFor: number;
+    seed: number | null;
+    result: string;
+  }[];
 };
 
 type ScoreRecord = { year: number; week: number; team: string; manager: string; points: number };
@@ -79,6 +89,14 @@ export default function RecordBookPage() {
     setManagerA(find("caiola") ?? data.standings[0]?.ownerId ?? "");
     setManagerB(find("malantonio") ?? data.standings[1]?.ownerId ?? "");
   }, [data, managerA]);
+  
+  const [careerId, setCareerId] = useState("");
+
+  useEffect(() => {
+    if (!data || careerId) return;
+    const me = data.standings.find((s) => s.manager.toLowerCase().includes("caiola"));
+    setCareerId(me?.ownerId ?? data.standings[0]?.ownerId ?? "");
+  }, [data, careerId]);
 
   useEffect(() => {
     fetch("/api/alltime", { cache: "no-store" })
@@ -108,6 +126,43 @@ export default function RecordBookPage() {
   const rivalry = data?.headToHead.find(
     (r) => r.ownerId === managerA && r.opponentId === managerB
   );
+  const career = data?.standings.find((s) => s.ownerId === careerId);
+  const history = [...(career?.history ?? [])].sort((a, b) => b.year - a.year);
+
+  const pct = (w: number, l: number, t: number) =>
+    w + l + t > 0 ? (w + t * 0.5) / (w + l + t) : 0;
+
+  const bestSeason = [...history].sort(
+    (a, b) =>
+      pct(b.wins, b.losses, b.ties) - pct(a.wins, a.losses, a.ties) ||
+      b.pointsFor - a.pointsFor
+  )[0];
+
+  const worstSeason = [...history].sort(
+    (a, b) =>
+      pct(a.wins, a.losses, a.ties) - pct(b.wins, b.losses, b.ties) ||
+      a.pointsFor - b.pointsFor
+  )[0];
+
+  const rivals = (data?.headToHead ?? [])
+    .filter((r) => r.ownerId === careerId)
+    .map((r) => {
+      const w = r.wins + r.playoffWins;
+      const l = r.losses + r.playoffLosses;
+      return { ...r, w, l, games: w + l + r.ties, pct: pct(w, l, r.ties) };
+    })
+    .filter((r) => r.games >= 3);
+
+  const nemesis = [...rivals].sort((a, b) => a.pct - b.pct || b.games - a.games)[0];
+  const victim = [...rivals].sort((a, b) => b.pct - a.pct || b.games - a.games)[0];
+  const mostPlayed = [...rivals].sort((a, b) => b.games - a.games)[0];
+
+  const resultBadge: Record<string, { label: string; color: string }> = {
+    Champion: { label: "🏆 Champion", color: "#facc15" },
+    "Runner-up": { label: "🥈 Runner-up", color: "#cbd5e1" },
+    "Made Playoffs": { label: "🎟️ Playoffs", color: "#22c55e" },
+    "Missed Playoffs": { label: "❌ Missed", color: "#94a3b8" },
+  };
 
   const selectStyle = {
     backgroundColor: "#0f172a",
