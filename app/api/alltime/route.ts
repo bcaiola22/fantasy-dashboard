@@ -44,6 +44,10 @@ type ManagerStats = {
   titles: number;
   finals: number;
   championYears: number[];
+    playoffYears: number[];
+  playoffWins: number;
+  playoffLosses: number;
+  playoffPoints: number;
 };
 
 const YEARS = [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
@@ -149,6 +153,14 @@ export async function GET() {
   };
 
   const h2h = new Map<string, H2H>();
+
+    const playoffScores: {
+    year: number;
+    week: number;
+    team: string;
+    manager: string;
+    points: number;
+  }[] = [];
 
   const addH2H = (
     ownerId: string,
@@ -266,6 +278,10 @@ export async function GET() {
         titles: 0,
         finals: 0,
         championYears: [],
+        playoffYears: [],
+        playoffWins: 0,
+        playoffLosses: 0,
+        playoffPoints: 0,
       };
 
       stats.seasons += 1;
@@ -303,6 +319,31 @@ export async function GET() {
 
       addH2H(homeOwner, awayOwner, hp, ap, playoff, year, week);
       addH2H(awayOwner, homeOwner, ap, hp, playoff, year, week);
+      
+      if (playoff) {
+        const sides = [
+          { ownerId: homeOwner, teamId: m.home!.teamId!, pts: hp, opp: ap },
+          { ownerId: awayOwner, teamId: m.away!.teamId!, pts: ap, opp: hp },
+        ];
+
+        for (const s of sides) {
+          const stats = managers.get(s.ownerId);
+          if (!stats) continue;
+
+          if (!stats.playoffYears.includes(year)) stats.playoffYears.push(year);
+          if (s.pts > s.opp) stats.playoffWins += 1;
+          else if (s.pts < s.opp) stats.playoffLosses += 1;
+          stats.playoffPoints += s.pts;
+
+          playoffScores.push({
+            year,
+            week,
+            team: teamName(s.teamId),
+            manager: stats.manager,
+            points: s.pts,
+          });
+        }
+      }
     }
     
     for (const m of regular) {
@@ -365,6 +406,10 @@ export async function GET() {
         games,
         winPercentage: games > 0 ? (s.wins + s.ties * 0.5) / games : 0,
         pointsPerGame: games > 0 ? s.pointsFor / games : 0,
+                playoffWinPercentage:
+          s.playoffWins + s.playoffLosses > 0
+            ? s.playoffWins / (s.playoffWins + s.playoffLosses)
+            : 0,
       };
     })
     .sort(
@@ -380,6 +425,8 @@ export async function GET() {
       champions: champions.sort((a, b) => b.year - a.year),
             standings,
       headToHead: [...h2h.values()],
+            highestPlayoffScore:
+        [...playoffScores].sort((a, b) => b.points - a.points)[0] ?? null,
       highestScore: [...scores].sort((a, b) => b.points - a.points)[0] ?? null,
       lowestScore: [...scores].sort((a, b) => a.points - b.points)[0] ?? null,
       biggestBlowout: [...margins].sort((a, b) => b.margin - a.margin)[0] ?? null,

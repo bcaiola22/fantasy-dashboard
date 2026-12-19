@@ -24,6 +24,10 @@ type Standing = {
   championYears: number[];
   winPercentage: number;
   pointsPerGame: number;
+    playoffYears: number[];
+  playoffWins: number;
+  playoffLosses: number;
+  playoffWinPercentage: number;
 };
 
 type ScoreRecord = { year: number; week: number; team: string; manager: string; points: number };
@@ -44,6 +48,7 @@ type H2H = {
 
 type AllTimeData = {
   headToHead: H2H[];
+    highestPlayoffScore: ScoreRecord | null;
   seasonsLoaded: number[];
   champions: Champion[];
   standings: Standing[];
@@ -87,6 +92,14 @@ export default function RecordBookPage() {
   const MIN_SEASONS = 3;
   const qualified = data?.standings.filter((s) => s.seasons >= MIN_SEASONS) ?? [];
   const guests = data?.standings.filter((s) => s.seasons < MIN_SEASONS) ?? [];
+    const playoffLeaders = [...(data?.standings ?? [])]
+    .filter((s) => s.playoffYears.length > 0)
+    .sort(
+      (a, b) =>
+        b.titles - a.titles ||
+        b.playoffWins - a.playoffWins ||
+        b.playoffWinPercentage - a.playoffWinPercentage
+    );
     const managerList = [...(data?.standings ?? [])].sort((a, b) =>
     a.manager.localeCompare(b.manager)
   );
@@ -289,6 +302,69 @@ export default function RecordBookPage() {
                 ))}
               </div>
             )}
+                        {/* Playoff Records */}
+            <h2 style={{ marginTop: "40px" }}>🏟️ Playoff Records</h2>
+            <p style={{ color: "#94a3b8" }}>
+              Winners-bracket games only. Consolation games excluded.
+            </p>
+
+            {data.highestPlayoffScore && (
+              <div style={{ ...card("#facc15"), marginTop: "15px", maxWidth: "400px" }}>
+                <h3>🔥 Highest Playoff Score Ever</h3>
+                <h1 style={{ color: "#facc15" }}>
+                  {data.highestPlayoffScore.points.toFixed(2)}
+                </h1>
+                <p>
+                  {data.highestPlayoffScore.team} ({data.highestPlayoffScore.manager})
+                </p>
+                <p style={{ color: "#94a3b8" }}>
+                  {data.highestPlayoffScore.year} Playoffs
+                </p>
+              </div>
+            )}
+
+            <div style={{ overflowX: "auto", marginTop: "15px" }}>
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse: "collapse",
+                  backgroundColor: "#1e293b",
+                  borderRadius: "12px",
+                }}
+              >
+                <thead>
+                  <tr style={{ color: "#94a3b8", textAlign: "left" }}>
+                    {["#", "Manager", "Appearances", "Playoff W-L", "Playoff Win %", "Finals", "🏆"].map(
+                      (h) => (
+                        <th key={h} style={{ padding: "12px" }}>
+                          {h}
+                        </th>
+                      )
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {playoffLeaders.map((s, i) => (
+                    <tr key={s.ownerId} style={{ borderTop: "1px solid #334155" }}>
+                      <td style={{ padding: "12px" }}>{i + 1}</td>
+                      <td style={{ padding: "12px", fontWeight: "bold" }}>{s.manager}</td>
+                      <td style={{ padding: "12px" }}>{s.playoffYears.length}</td>
+                      <td style={{ padding: "12px" }}>
+                        {s.playoffWins}-{s.playoffLosses}
+                      </td>
+                      <td style={{ padding: "12px" }}>
+                        {(s.playoffWinPercentage * 100).toFixed(1)}%
+                      </td>
+                      <td style={{ padding: "12px" }}>{s.finals}</td>
+                      <td style={{ padding: "12px", color: "#facc15" }}>
+                        {s.titles > 0 ? s.titles : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
                         {/* Head-to-Head */}
             <h2 style={{ marginTop: "40px" }}>⚔️ Head-to-Head</h2>
             <p style={{ color: "#94a3b8" }}>
