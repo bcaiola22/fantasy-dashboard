@@ -135,6 +135,75 @@ export async function GET() {
   );
 
   const managers = new Map<string, ManagerStats>();
+    type H2H = {
+    ownerId: string;
+    opponentId: string;
+    wins: number;
+    losses: number;
+    ties: number;
+    playoffWins: number;
+    playoffLosses: number;
+    pointsFor: number;
+    pointsAgainst: number;
+    lastMeeting: { year: number; week: number; score: string; result: string; playoff: boolean } | null;
+  };
+
+  const h2h = new Map<string, H2H>();
+
+  const addH2H = (
+    ownerId: string,
+    opponentId: string,
+    myPts: number,
+    oppPts: number,
+    playoff: boolean,
+    year: number,
+    week: number
+  ) => {
+    const key = `${ownerId}|${opponentId}`;
+    const r = h2h.get(key) ?? {
+      ownerId,
+      opponentId,
+      wins: 0,
+      losses: 0,
+      ties: 0,
+      playoffWins: 0,
+      playoffLosses: 0,
+      pointsFor: 0,
+      pointsAgainst: 0,
+      lastMeeting: null,
+    };
+
+    const result = myPts > oppPts ? "W" : myPts < oppPts ? "L" : "T";
+
+    if (playoff) {
+      if (result === "W") r.playoffWins += 1;
+      if (result === "L") r.playoffLosses += 1;
+    } else {
+      if (result === "W") r.wins += 1;
+      if (result === "L") r.losses += 1;
+      if (result === "T") r.ties += 1;
+    }
+
+    r.pointsFor += myPts;
+    r.pointsAgainst += oppPts;
+
+    // Seasons load oldest → newest, so the latest game wins.
+    if (
+      !r.lastMeeting ||
+      year > r.lastMeeting.year ||
+      (year === r.lastMeeting.year && week >= r.lastMeeting.week)
+    ) {
+      r.lastMeeting = {
+        year,
+        week,
+        score: `${myPts.toFixed(2)} – ${oppPts.toFixed(2)}`,
+        result,
+        playoff,
+      };
+    }
+
+    h2h.set(key, r);
+  };
   const champions: {
     year: number;
     team: string;
@@ -288,7 +357,8 @@ export async function GET() {
     {
       seasonsLoaded: seasons.filter(Boolean).map((s) => s!.year),
       champions: champions.sort((a, b) => b.year - a.year),
-      standings,
+            standings,
+      headToHead: [...h2h.values()],
       highestScore: [...scores].sort((a, b) => b.points - a.points)[0] ?? null,
       lowestScore: [...scores].sort((a, b) => a.points - b.points)[0] ?? null,
       biggestBlowout: [...margins].sort((a, b) => b.margin - a.margin)[0] ?? null,

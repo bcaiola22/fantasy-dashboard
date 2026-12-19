@@ -29,7 +29,21 @@ type Standing = {
 type ScoreRecord = { year: number; week: number; team: string; manager: string; points: number };
 type MarginRecord = { year: number; week: number; winner: string; loser: string; margin: number; score: string };
 
+type H2H = {
+  ownerId: string;
+  opponentId: string;
+  wins: number;
+  losses: number;
+  ties: number;
+  playoffWins: number;
+  playoffLosses: number;
+  pointsFor: number;
+  pointsAgainst: number;
+  lastMeeting: { year: number; week: number; score: string; result: string; playoff: boolean } | null;
+};
+
 type AllTimeData = {
+  headToHead: H2H[];
   seasonsLoaded: number[];
   champions: Champion[];
   standings: Standing[];
@@ -49,6 +63,17 @@ const card = (color: string) => ({
 export default function RecordBookPage() {
   const [data, setData] = useState<AllTimeData | null>(null);
   const [error, setError] = useState("");
+    const [managerA, setManagerA] = useState("");
+  const [managerB, setManagerB] = useState("");
+
+  // Default matchup: Brandon vs. Chris (2023 final rematch).
+  useEffect(() => {
+    if (!data || managerA) return;
+    const find = (name: string) =>
+      data.standings.find((s) => s.manager.toLowerCase().includes(name))?.ownerId;
+    setManagerA(find("caiola") ?? data.standings[0]?.ownerId ?? "");
+    setManagerB(find("malantonio") ?? data.standings[1]?.ownerId ?? "");
+  }, [data, managerA]);
 
   useEffect(() => {
     fetch("/api/alltime", { cache: "no-store" })
@@ -62,6 +87,23 @@ export default function RecordBookPage() {
   const MIN_SEASONS = 3;
   const qualified = data?.standings.filter((s) => s.seasons >= MIN_SEASONS) ?? [];
   const guests = data?.standings.filter((s) => s.seasons < MIN_SEASONS) ?? [];
+    const managerList = [...(data?.standings ?? [])].sort((a, b) =>
+    a.manager.localeCompare(b.manager)
+  );
+  const nameOf = (id: string) =>
+    data?.standings.find((s) => s.ownerId === id)?.manager ?? "";
+  const rivalry = data?.headToHead.find(
+    (r) => r.ownerId === managerA && r.opponentId === managerB
+  );
+
+  const selectStyle = {
+    backgroundColor: "#0f172a",
+    color: "white",
+    border: "1px solid #475569",
+    borderRadius: "8px",
+    padding: "10px 12px",
+    fontSize: "16px",
+  };
   return (
     <>
       <NavBar />
@@ -247,6 +289,111 @@ export default function RecordBookPage() {
                 ))}
               </div>
             )}
+                        {/* Head-to-Head */}
+            <h2 style={{ marginTop: "40px" }}>⚔️ Head-to-Head</h2>
+            <p style={{ color: "#94a3b8" }}>
+              Regular season and playoffs. Consolation games excluded.
+            </p>
+
+            <div style={{ ...card("#ef4444"), marginTop: "15px" }}>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "15px",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexWrap: "wrap",
+                }}
+              >
+                <select value={managerA} onChange={(e) => setManagerA(e.target.value)} style={selectStyle}>
+                  {managerList.map((m) => (
+                    <option key={m.ownerId} value={m.ownerId}>
+                      {m.manager}
+                    </option>
+                  ))}
+                </select>
+
+                <strong style={{ fontSize: "20px", color: "#ef4444" }}>VS</strong>
+
+                <select value={managerB} onChange={(e) => setManagerB(e.target.value)} style={selectStyle}>
+                  {managerList.map((m) => (
+                    <option key={m.ownerId} value={m.ownerId}>
+                      {m.manager}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {managerA === managerB ? (
+                <p style={{ textAlign: "center", marginTop: "25px", color: "#94a3b8" }}>
+                  Pick two different managers.
+                </p>
+              ) : !rivalry ? (
+                <p style={{ textAlign: "center", marginTop: "25px", color: "#94a3b8" }}>
+                  These two have never played each other.
+                </p>
+              ) : (
+                <div style={{ textAlign: "center", marginTop: "25px" }}>
+                  <h1 style={{ fontSize: "52px", color: "#ef4444" }}>
+                    {rivalry.wins + rivalry.playoffWins}–{rivalry.losses + rivalry.playoffLosses}
+                    {rivalry.ties > 0 ? `–${rivalry.ties}` : ""}
+                  </h1>
+
+                  <p style={{ fontSize: "18px", marginTop: "5px" }}>
+                    {rivalry.wins + rivalry.playoffWins > rivalry.losses + rivalry.playoffLosses
+                      ? `${nameOf(managerA)} leads the series`
+                      : rivalry.wins + rivalry.playoffWins < rivalry.losses + rivalry.playoffLosses
+                      ? `${nameOf(managerB)} leads the series`
+                      : "Series is tied"}
+                  </p>
+
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))",
+                      gap: "15px",
+                      marginTop: "25px",
+                    }}
+                  >
+                    <div>
+                      <p style={{ color: "#94a3b8" }}>Regular Season</p>
+                      <h3>
+                        {rivalry.wins}–{rivalry.losses}
+                        {rivalry.ties > 0 ? `–${rivalry.ties}` : ""}
+                      </h3>
+                    </div>
+                    <div>
+                      <p style={{ color: "#94a3b8" }}>Playoffs</p>
+                      <h3>
+                        {rivalry.playoffWins + rivalry.playoffLosses > 0
+                          ? `${rivalry.playoffWins}–${rivalry.playoffLosses}`
+                          : "Never met"}
+                      </h3>
+                    </div>
+                    <div>
+                      <p style={{ color: "#94a3b8" }}>Total Points</p>
+                      <h3>
+                        {rivalry.pointsFor.toFixed(1)} – {rivalry.pointsAgainst.toFixed(1)}
+                      </h3>
+                    </div>
+                    <div>
+                      <p style={{ color: "#94a3b8" }}>Last Meeting</p>
+                      <h3>
+                        {rivalry.lastMeeting
+                          ? `${rivalry.lastMeeting.result} ${rivalry.lastMeeting.score}`
+                          : "—"}
+                      </h3>
+                      {rivalry.lastMeeting && (
+                        <p style={{ color: "#94a3b8", fontSize: "14px" }}>
+                          {rivalry.lastMeeting.year} Week {rivalry.lastMeeting.week}
+                          {rivalry.lastMeeting.playoff ? " · Playoffs" : ""}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </>
         )}
       </main>
