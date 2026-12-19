@@ -357,6 +357,145 @@ export default function RecordBookPage() {
                 ))}
               </div>
             )}
+                             {/* Manager Careers */}
+            <h2 style={{ marginTop: "40px" }}>👤 Manager Careers</h2>
+
+            <select
+              value={careerId}
+              onChange={(e) => setCareerId(e.target.value)}
+              style={{ ...selectStyle, marginTop: "15px" }}
+            >
+              {managerList.map((m) => (
+                <option key={m.ownerId} value={m.ownerId}>
+                  {m.manager}
+                </option>
+              ))}
+            </select>
+
+            {career && (
+              <div style={{ ...card("#a78bfa"), marginTop: "15px" }}>
+                <h2 style={{ color: "#a78bfa" }}>{career.manager}</h2>
+                <p style={{ color: "#94a3b8" }}>Currently: {career.latestTeam}</p>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))",
+                    gap: "15px",
+                    marginTop: "20px",
+                    textAlign: "center",
+                  }}
+                >
+                  {[
+                    ["Seasons", career.seasons],
+                    ["Record", `${career.wins}-${career.losses}${career.ties ? `-${career.ties}` : ""}`],
+                    ["Win %", `${(career.winPercentage * 100).toFixed(1)}%`],
+                    ["PPG", career.pointsPerGame.toFixed(1)],
+                    ["Playoffs", `${career.playoffWins}-${career.playoffLosses}`],
+                    ["Titles", career.titles > 0 ? `🏆 ${career.titles}` : "—"],
+                  ].map(([label, value]) => (
+                    <div key={label as string}>
+                      <p style={{ color: "#94a3b8" }}>{label}</p>
+                      <h3>{value}</h3>
+                    </div>
+                  ))}
+                </div>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+                    gap: "15px",
+                    marginTop: "25px",
+                  }}
+                >
+                  {bestSeason && (
+                    <div style={card("#22c55e")}>
+                      <p style={{ color: "#94a3b8" }}>⭐ Best Season</p>
+                      <h3>
+                        {bestSeason.year}: {bestSeason.wins}-{bestSeason.losses}
+                      </h3>
+                      <p>{bestSeason.team}</p>
+                    </div>
+                  )}
+                  {worstSeason && (
+                    <div style={card("#60a5fa")}>
+                      <p style={{ color: "#94a3b8" }}>🥶 Worst Season</p>
+                      <h3>
+                        {worstSeason.year}: {worstSeason.wins}-{worstSeason.losses}
+                      </h3>
+                      <p>{worstSeason.team}</p>
+                    </div>
+                  )}
+                  {nemesis && (
+                    <div style={card("#ef4444")}>
+                      <p style={{ color: "#94a3b8" }}>😈 Nemesis</p>
+                      <h3>{nameOf(nemesis.opponentId)}</h3>
+                      <p>
+                        {nemesis.w}-{nemesis.l}
+                        {nemesis.ties ? `-${nemesis.ties}` : ""} all-time
+                      </p>
+                    </div>
+                  )}
+                  {victim && (
+                    <div style={card("#f97316")}>
+                      <p style={{ color: "#94a3b8" }}>🎯 Favorite Victim</p>
+                      <h3>{nameOf(victim.opponentId)}</h3>
+                      <p>
+                        {victim.w}-{victim.l}
+                        {victim.ties ? `-${victim.ties}` : ""} all-time
+                      </p>
+                    </div>
+                  )}
+                  {mostPlayed && (
+                    <div style={card("#eab308")}>
+                      <p style={{ color: "#94a3b8" }}>🔁 Most-Played Rival</p>
+                      <h3>{nameOf(mostPlayed.opponentId)}</h3>
+                      <p>
+                        {mostPlayed.games} games · {mostPlayed.w}-{mostPlayed.l}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <h3 style={{ marginTop: "25px" }}>📅 Year by Year</h3>
+                <div style={{ overflowX: "auto", marginTop: "10px" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                    <thead>
+                      <tr style={{ color: "#94a3b8", textAlign: "left" }}>
+                        {["Year", "Team", "Record", "Points", "Seed", "Result"].map((h) => (
+                          <th key={h} style={{ padding: "10px" }}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.map((h) => {
+                        const badge = resultBadge[h.result] ?? { label: h.result, color: "white" };
+                        return (
+                          <tr key={h.year} style={{ borderTop: "1px solid #334155" }}>
+                            <td style={{ padding: "10px", fontWeight: "bold" }}>{h.year}</td>
+                            <td style={{ padding: "10px" }}>{h.team}</td>
+                            <td style={{ padding: "10px" }}>
+                              {h.wins}-{h.losses}
+                              {h.ties ? `-${h.ties}` : ""}
+                            </td>
+                            <td style={{ padding: "10px" }}>{h.pointsFor.toFixed(1)}</td>
+                            <td style={{ padding: "10px" }}>{h.seed ? `#${h.seed}` : "—"}</td>
+                            <td style={{ padding: "10px", color: badge.color, fontWeight: "bold" }}>
+                              {badge.label}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+       
+                        
                         {/* Playoff Records */}
             <h2 style={{ marginTop: "40px" }}>🏟️ Playoff Records</h2>
             <p style={{ color: "#94a3b8" }}>
