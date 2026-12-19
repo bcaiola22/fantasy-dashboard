@@ -434,6 +434,8 @@ export async function GET() {
       const games = s.wins + s.losses + s.ties;
       return {
         ...s,
+                latestTeam:
+          [...s.history].sort((a, b) => b.year - a.year)[0]?.team ?? s.latestTeam,
         games,
         winPercentage: games > 0 ? (s.wins + s.ties * 0.5) / games : 0,
         pointsPerGame: games > 0 ? s.pointsFor / games : 0,
