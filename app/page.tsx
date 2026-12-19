@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import NavBar from "./Components/NavBar";
+import ThisWeekInHistory from "./Components/ThisWeekInHistory";
 
 type Team = {
   id: number;
@@ -171,6 +172,7 @@ export default function Home() {
             </div>
           </>
         )}
+                <ThisWeekInHistory />
       </main>
     </>
   );
