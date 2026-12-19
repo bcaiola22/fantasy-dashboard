@@ -496,6 +496,7 @@ function calculateHeadToHead(
     adjustedSecondWins,
     adjustedTies,
     adjustedWeeks,
+    excludedWeeks: completedWeeks - adjustedWeeks,
 
     averageWinningMargin:
       decidedWeeks > 0
@@ -1080,7 +1081,8 @@ const headToHead =
               ? ` (${headToHead.adjustedTies} ties)`
               : ""),
           detail:
-            `${headToHead.adjustedWeeks} comparable active weeks`,
+  `${headToHead.adjustedWeeks} comparable weeks • ` +
+  `${headToHead.excludedWeeks} excluded`,
         },
         {
           title: "🔮 Projected Weekly Record",
