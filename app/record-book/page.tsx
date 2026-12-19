@@ -55,10 +55,37 @@ type H2H = {
   pointsAgainst: number;
   lastMeeting: { year: number; week: number; score: string; result: string; playoff: boolean } | null;
 };
+type GameRow = {
+  year: number;
+  week: number;
+  team: string;
+  opponent: string;
+  score: string;
+  points: number;
+};
+
+type Streak = { length: number; manager: string; start: string; end: string };
+
+type TrashTalk = {
+  mostPointsInLoss: GameRow | null;
+  fewestPointsInWin: GameRow | null;
+  unluckiestSeason: {
+    year: number;
+    team: string;
+    manager: string;
+    pointsAgainst: number;
+    perGame: number;
+    wins: number;
+    losses: number;
+  } | null;
+  longestWinStreak: Streak;
+  longestLosingStreak: Streak;
+};
 
 type AllTimeData = {
   headToHead: H2H[];
     highestPlayoffScore: ScoreRecord | null;
+      trashTalk: TrashTalk;
   seasonsLoaded: number[];
   champions: Champion[];
   standings: Standing[];
@@ -357,6 +384,98 @@ export default function RecordBookPage() {
                 ))}
               </div>
             )}
+                        {/* Trash Talk */}
+            <h2 style={{ marginTop: "40px" }}>🗑️ Trash-Talk Stats</h2>
+            <p style={{ color: "#94a3b8" }}>Regular-season games only. Screenshot responsibly.</p>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
+                gap: "15px",
+                marginTop: "15px",
+              }}
+            >
+              {data.trashTalk.mostPointsInLoss && (
+                <div style={card("#ef4444")}>
+                  <h3>😭 Most Points in a Loss</h3>
+                  <h1 style={{ color: "#ef4444" }}>
+                    {data.trashTalk.mostPointsInLoss.points.toFixed(2)}
+                  </h1>
+                  <p>
+                    {data.trashTalk.mostPointsInLoss.team} lost to{" "}
+                    {data.trashTalk.mostPointsInLoss.opponent}
+                  </p>
+                  <p style={{ color: "#94a3b8" }}>
+                    {data.trashTalk.mostPointsInLoss.score} ·{" "}
+                    {data.trashTalk.mostPointsInLoss.year} Week{" "}
+                    {data.trashTalk.mostPointsInLoss.week}
+                  </p>
+                </div>
+              )}
+
+              {data.trashTalk.fewestPointsInWin && (
+                <div style={card("#22c55e")}>
+                  <h3>🍀 Luckiest Win</h3>
+                  <h1 style={{ color: "#22c55e" }}>
+                    {data.trashTalk.fewestPointsInWin.points.toFixed(2)}
+                  </h1>
+                  <p>
+                    {data.trashTalk.fewestPointsInWin.team} beat{" "}
+                    {data.trashTalk.fewestPointsInWin.opponent}
+                  </p>
+                  <p style={{ color: "#94a3b8" }}>
+                    {data.trashTalk.fewestPointsInWin.score} ·{" "}
+                    {data.trashTalk.fewestPointsInWin.year} Week{" "}
+                    {data.trashTalk.fewestPointsInWin.week}
+                  </p>
+                </div>
+              )}
+
+              {data.trashTalk.unluckiestSeason && (
+                <div style={card("#60a5fa")}>
+                  <h3>⛈️ Unluckiest Season</h3>
+                  <h1 style={{ color: "#60a5fa" }}>
+                    {data.trashTalk.unluckiestSeason.perGame.toFixed(1)}
+                  </h1>
+                  <p>points allowed per game</p>
+                  <p>
+                    {data.trashTalk.unluckiestSeason.team} (
+                    {data.trashTalk.unluckiestSeason.manager})
+                  </p>
+                  <p style={{ color: "#94a3b8" }}>
+                    {data.trashTalk.unluckiestSeason.year} ·{" "}
+                    {data.trashTalk.unluckiestSeason.wins}-
+                    {data.trashTalk.unluckiestSeason.losses} ·{" "}
+                    {data.trashTalk.unluckiestSeason.pointsAgainst.toFixed(1)} total
+                  </p>
+                </div>
+              )}
+
+              <div style={card("#f97316")}>
+                <h3>🔥 Longest Win Streak</h3>
+                <h1 style={{ color: "#f97316" }}>
+                  {data.trashTalk.longestWinStreak.length} straight
+                </h1>
+                <p>{data.trashTalk.longestWinStreak.manager}</p>
+                <p style={{ color: "#94a3b8" }}>
+                  {data.trashTalk.longestWinStreak.start} → {data.trashTalk.longestWinStreak.end}
+                </p>
+              </div>
+
+              <div style={card("#94a3b8")}>
+                <h3>💀 Longest Losing Streak</h3>
+                <h1 style={{ color: "#94a3b8" }}>
+                  {data.trashTalk.longestLosingStreak.length} straight
+                </h1>
+                <p>{data.trashTalk.longestLosingStreak.manager}</p>
+                <p style={{ color: "#94a3b8" }}>
+                  {data.trashTalk.longestLosingStreak.start} →{" "}
+                  {data.trashTalk.longestLosingStreak.end}
+                </p>
+              </div>
+            </div>
+
                              {/* Manager Careers */}
             <h2 style={{ marginTop: "40px" }}>👤 Manager Careers</h2>
 

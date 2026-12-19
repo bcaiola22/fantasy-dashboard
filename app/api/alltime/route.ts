@@ -19,6 +19,7 @@ type Team = {
       losses?: number;
       ties?: number;
       pointsFor?: number;
+            pointsAgainst?: number;
     };
   };
 };
@@ -165,6 +166,27 @@ export async function GET() {
 
   const h2h = new Map<string, H2H>();
 
+    type GameRow = {
+    year: number;
+    week: number;
+    team: string;
+    opponent: string;
+    score: string;
+    points: number;
+  };
+  const lossScores: GameRow[] = [];
+  const winScores: GameRow[] = [];
+  const unluckySeasons: {
+    year: number;
+    team: string;
+    manager: string;
+    pointsAgainst: number;
+    perGame: number;
+    wins: number;
+    losses: number;
+  }[] = [];
+  const gameLog = new Map<string, { year: number; week: number; result: string }[]>();
+
     const playoffScores: {
     year: number;
     week: number;
@@ -276,7 +298,18 @@ export async function GET() {
     for (const t of teams) {
       const ownerId = ownerIdOf(t.id);
       const r = t.record?.overall;
-
+      const seasonGames = (r?.wins ?? 0) + (r?.losses ?? 0) + (r?.ties ?? 0);
+      if (seasonGames > 0) {
+        unluckySeasons.push({
+          year,
+          team: teamName(t.id),
+          manager: managerName(ownerId),
+          pointsAgainst: r?.pointsAgainst ?? 0,
+          perGame: (r?.pointsAgainst ?? 0) / seasonGames,
+          wins: r?.wins ?? 0,
+          losses: r?.losses ?? 0,
+        });
+      }
       const stats = managers.get(ownerId) ?? {
         ownerId,
         manager: managerName(ownerId),
@@ -372,6 +405,35 @@ export async function GET() {
     }
     
     for (const m of regular) {
+            const pairs: [Side, Side][] = [
+        [m.home!, m.away!],
+        [m.away!, m.home!],
+      ];
+
+      for (const [me, opp] of pairs) {
+        const myPts = me.totalPoints!;
+        const oppPts = opp.totalPoints!;
+        const res = myPts > oppPts ? "W" : myPts < oppPts ? "L" : "T";
+        const week = m.matchupPeriodId ?? 0;
+
+        const row = {
+          year,
+          week,
+          team: teamName(me.teamId!),
+          opponent: teamName(opp.teamId!),
+          score: `${myPts.toFixed(2)} – ${oppPts.toFixed(2)}`,
+          points: myPts,
+        };
+
+        if (res === "L") lossScores.push(row);
+        if (res === "W") winScores.push(row);
+
+        const oid = ownerIdOf(me.teamId!);
+        const log = gameLog.get(oid) ?? [];
+        log.push({ year, week, result: res });
+        gameLog.set(oid, log);
+      }
+
       for (const side of [m.home!, m.away!]) {
         scores.push({
           year,
@@ -428,6 +490,34 @@ export async function GET() {
       });
     }
   }
+  const longestStreak = (type: "W" | "L") => {
+    let best = { length: 0, manager: "", start: "", end: "" };
+
+    for (const [oid, log] of gameLog) {
+      const games = [...log].sort((a, b) => a.year - b.year || a.week - b.week);
+      let length = 0;
+      let startIdx = 0;
+
+      games.forEach((g, i) => {
+        if (g.result === type) {
+          if (length === 0) startIdx = i;
+          length += 1;
+          if (length > best.length) {
+            best = {
+              length,
+              manager: managers.get(oid)?.manager ?? "Unknown",
+              start: `${games[startIdx].year} Wk ${games[startIdx].week}`,
+              end: `${g.year} Wk ${g.week}`,
+            };
+          }
+        } else {
+          length = 0;
+        }
+      });
+    }
+
+    return best;
+  };
 
   const standings = [...managers.values()]
     .map((s) => {
@@ -458,6 +548,13 @@ export async function GET() {
       champions: champions.sort((a, b) => b.year - a.year),
             standings,
       headToHead: [...h2h.values()],
+            trashTalk: {
+        mostPointsInLoss: [...lossScores].sort((a, b) => b.points - a.points)[0] ?? null,
+        fewestPointsInWin: [...winScores].sort((a, b) => a.points - b.points)[0] ?? null,
+        unluckiestSeason: [...unluckySeasons].sort((a, b) => b.perGame - a.perGame)[0] ?? null,
+        longestWinStreak: longestStreak("W"),
+        longestLosingStreak: longestStreak("L"),
+      },
             highestPlayoffScore:
         [...playoffScores].sort((a, b) => b.points - a.points)[0] ?? null,
       highestScore: [...scores].sort((a, b) => b.points - a.points)[0] ?? null,
