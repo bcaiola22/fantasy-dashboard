@@ -9,6 +9,7 @@ export default function NavBar() {
         padding: "15px",
         borderBottom: "1px solid #ccc",
         marginBottom: "20px",
+        flexWrap: "wrap",
       }}
     >
       <Link href="/">🏠 Dashboard</Link>
@@ -18,6 +19,8 @@ export default function NavBar() {
       <Link href="/PowerRankings">📈 Power Rankings</Link>
 
       <Link href="/Teams">👥 Teams</Link>
+
+      <Link href="/Compare">⚔️ Player Comparison</Link>
     </nav>
   );
 }
