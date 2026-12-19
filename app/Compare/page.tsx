@@ -386,7 +386,130 @@ function calculateStats(
       : null,
   };
 }
+function calculateHeadToHead(
+  first: PlayerData,
+  second: PlayerData,
+  firstExcludedWeek: number | null,
+  secondExcludedWeek: number | null
+) {
+  const firstWeeks = new Map(
+    first.weeklyStats.map((stat) => [stat.week, stat])
+  );
 
+  const secondWeeks = new Map(
+    second.weeklyStats.map((stat) => [stat.week, stat])
+  );
+
+  let firstWins = 0;
+  let secondWins = 0;
+  let ties = 0;
+
+  let adjustedFirstWins = 0;
+  let adjustedSecondWins = 0;
+  let adjustedTies = 0;
+
+  let firstProjectedWins = 0;
+  let secondProjectedWins = 0;
+  let projectedTies = 0;
+
+  let totalDifference = 0;
+  let totalWinningMargin = 0;
+  let decidedWeeks = 0;
+  let completedWeeks = 0;
+  let projectedWeeks = 0;
+  let adjustedWeeks = 0;
+
+  for (let week = 1; week <= 18; week++) {
+    const a = firstWeeks.get(week);
+    const b = secondWeeks.get(week);
+
+    // Only compare weeks where both players have data.
+    if (!a || !b) continue;
+
+    if (
+      !Number.isFinite(a.points) ||
+      !Number.isFinite(b.points)
+    ) {
+      continue;
+    }
+
+    const difference = a.points - b.points;
+
+    if (a.type === "actual" && b.type === "actual") {
+      completedWeeks++;
+      totalDifference += difference;
+
+      if (difference > 0) {
+        firstWins++;
+      } else if (difference < 0) {
+        secondWins++;
+      } else {
+        ties++;
+      }
+
+      if (difference !== 0) {
+        totalWinningMargin += Math.abs(difference);
+        decidedWeeks++;
+      }
+
+      // Adjusted results exclude confirmed missed games.
+      if (
+        week !== firstExcludedWeek &&
+        week !== secondExcludedWeek
+      ) {
+        adjustedWeeks++;
+
+        if (difference > 0) {
+          adjustedFirstWins++;
+        } else if (difference < 0) {
+          adjustedSecondWins++;
+        } else {
+          adjustedTies++;
+        }
+      }
+    }
+
+    // Projections are compared separately.
+    if (
+      a.type === "projected" &&
+      b.type === "projected"
+    ) {
+      projectedWeeks++;
+
+      if (difference > 0) {
+        firstProjectedWins++;
+      } else if (difference < 0) {
+        secondProjectedWins++;
+      } else {
+        projectedTies++;
+      }
+    }
+  }
+
+  return {
+    firstWins,
+    secondWins,
+    ties,
+    completedWeeks,
+
+    adjustedFirstWins,
+    adjustedSecondWins,
+    adjustedTies,
+    adjustedWeeks,
+
+    averageWinningMargin:
+      decidedWeeks > 0
+        ? totalWinningMargin / decidedWeeks
+        : null,
+
+    totalDifference,
+
+    firstProjectedWins,
+    secondProjectedWins,
+    projectedTies,
+    projectedWeeks,
+  };
+}
 export default function ComparePage() {
   const [players, setPlayers] = useState<RosterPlayer[]>([]);
   const [firstId, setFirstId] = useState("");
@@ -527,7 +650,15 @@ const firstStats = first
 const secondStats = second
   ? calculateStats(second, secondExcludedWeek)
   : null;
-
+const headToHead =
+  first && second
+    ? calculateHeadToHead(
+        first,
+        second,
+        firstExcludedWeek,
+        secondExcludedWeek
+      )
+    : null;
   const metrics = [
   {
     label: "Season Points",
@@ -877,7 +1008,146 @@ const secondStats = second
           </p><WeeklyComparisonChart
   first={first}
   second={second}
-/>
+/>{/* Automatic Head-to-Head Analysis */}
+{headToHead && (
+  <section
+    style={{
+      marginTop: "30px",
+      backgroundColor: "#1e293b",
+      padding: "25px",
+      borderRadius: "15px",
+    }}
+  >
+    <h2>🏆 Head-to-Head Analysis</h2>
+
+    <p
+      style={{
+        color: "#94a3b8",
+        marginTop: "10px",
+        marginBottom: "25px",
+      }}
+    >
+      Based on weeks where both players have ESPN scoring data.
+    </p>
+
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns:
+          "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+        gap: "15px",
+      }}
+    >
+      {[
+        {
+          title: "🏆 Weekly Record",
+          value: `${headToHead.firstWins}-${headToHead.secondWins}`,
+          detail: `${first.name} wins - ${second.name} wins`,
+        },
+        {
+          title: "🤝 Tied Weeks",
+          value: `${headToHead.ties}`,
+          detail: "Equal actual fantasy scores",
+        },
+        {
+          title: "🔥 Average Winning Margin",
+          value:
+            headToHead.averageWinningMargin !== null
+              ? `${headToHead.averageWinningMargin.toFixed(2)} PTS`
+              : "N/A",
+          detail: "Average margin in decided weeks",
+        },
+        {
+          title: "📊 Total Scoring Advantage",
+          value:
+            `${Math.abs(
+              headToHead.totalDifference
+            ).toFixed(2)} PTS`,
+          detail:
+            headToHead.completedWeeks === 0
+              ? "No comparable actual weeks"
+              : headToHead.totalDifference > 0
+                ? `${first.name} leads`
+                : headToHead.totalDifference < 0
+                  ? `${second.name} leads`
+                  : "Both players are tied",
+        },
+        {
+          title: "🏥 Injury-Adjusted Record",
+          value:
+            `${headToHead.adjustedFirstWins}-${headToHead.adjustedSecondWins}` +
+            (headToHead.adjustedTies > 0
+              ? ` (${headToHead.adjustedTies} ties)`
+              : ""),
+          detail:
+            `${headToHead.adjustedWeeks} comparable active weeks`,
+        },
+        {
+          title: "🔮 Projected Weekly Record",
+          value:
+            `${headToHead.firstProjectedWins}-${headToHead.secondProjectedWins}` +
+            (headToHead.projectedTies > 0
+              ? ` (${headToHead.projectedTies} ties)`
+              : ""),
+          detail:
+            `${headToHead.projectedWeeks} comparable projected weeks`,
+        },
+      ].map((stat) => (
+        <div
+          key={stat.title}
+          style={{
+            backgroundColor: "#0f172a",
+            padding: "20px",
+            borderRadius: "12px",
+            border: "1px solid #334155",
+          }}
+        >
+          <h3
+            style={{
+              fontSize: "16px",
+              color: "#94a3b8",
+              marginBottom: "12px",
+            }}
+          >
+            {stat.title}
+          </h3>
+
+          <p
+            style={{
+              fontSize: "25px",
+              fontWeight: "bold",
+              color: "#22c55e",
+            }}
+          >
+            {stat.value}
+          </p>
+
+          <p
+            style={{
+              fontSize: "13px",
+              color: "#94a3b8",
+              marginTop: "8px",
+            }}
+          >
+            {stat.detail}
+          </p>
+        </div>
+      ))}
+    </div>
+
+    <p
+      style={{
+        color: "#94a3b8",
+        fontSize: "13px",
+        marginTop: "20px",
+      }}
+    >
+      Actual and projected results are calculated separately.
+      Injury-adjusted records exclude manually confirmed
+      missed weeks. Projected wins are not guaranteed.
+    </p>
+  </section>
+)}
         </section>
       )}
     </main>
