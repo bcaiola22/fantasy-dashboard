@@ -47,13 +47,36 @@ export default function RecordsPage() {
   const [records, setRecords] = useState<RecordsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [selectedYear, setSelectedYear] = useState(2026);
+  const [seasons, setSeasons] = useState<number[]>([2026]);
 
+  // Load the list of available seasons once.
+  useEffect(() => {
+    fetch("/api/seasons", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data.seasons)) {
+          setSeasons(
+            data.seasons
+              .filter((s: { available: boolean }) => s.available)
+              .map((s: { year: number }) => s.year)
+          );
+        }
+      })
+      .catch(() => {
+        // Keep 2026 if the season list fails to load.
+      });
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
 
     async function loadRecords() {
+            setLoading(true);
+      setError("");
+      setRecords(null);
+
       try {
-        const response = await fetch("/api/records", {
+        const response = await fetch(`/api/records?year=${selectedYear}`, {
           signal: controller.signal,
           cache: "no-store",
         });
@@ -80,8 +103,8 @@ export default function RecordsPage() {
 
     loadRecords();
 
-    return () => controller.abort();
-  }, []);
+        return () => controller.abort();
+  }, [selectedYear]);
 
   const recordCard = (
     title: string,
@@ -137,9 +160,31 @@ export default function RecordsPage() {
       >
         <h1>🏆 PJP BOYS League Records</h1>
 
-        <p style={{ color: "#94a3b8" }}>
-          2026 Fantasy Football Season
+                <p style={{ color: "#94a3b8" }}>
+          {selectedYear} Fantasy Football Season
         </p>
+
+        <label style={{ display: "block", marginTop: "15px" }}>
+          <span style={{ marginRight: "10px" }}>📅 Season:</span>
+          <select
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(Number(e.target.value))}
+            style={{
+              backgroundColor: "#1e293b",
+              color: "white",
+              border: "1px solid #475569",
+              borderRadius: "8px",
+              padding: "8px 12px",
+              fontSize: "16px",
+            }}
+          >
+            {seasons.map((year) => (
+              <option key={year} value={year}>
+                {year}
+              </option>
+            ))}
+          </select>
+        </label>
 
         {loading && <p>Loading league records...</p>}
 
@@ -315,7 +360,7 @@ export default function RecordsPage() {
                 }}
               >
                 Records are calculated from ESPN matchup
-                data for the 2026 season.
+                                data for the {records.season} season.
               </p>
             </div>
           </>
