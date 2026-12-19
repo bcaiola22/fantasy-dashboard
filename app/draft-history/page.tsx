@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import NavBar from "../Components/NavBar";
+import DraftReportCard from "../Components/DraftReportCard";
 
 type Pick = {
   overall: number;
@@ -300,6 +301,7 @@ export default function DraftHistoryPage() {
           </>
         )}
       </main>
+      <DraftReportCard />
     </>
   );
 }
