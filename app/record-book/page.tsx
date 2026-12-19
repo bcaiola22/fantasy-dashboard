@@ -59,7 +59,9 @@ export default function RecordBookPage() {
       .then(setData)
       .catch(() => setError("Unable to load the Record Book."));
   }, []);
-
+  const MIN_SEASONS = 3;
+  const qualified = data?.standings.filter((s) => s.seasons >= MIN_SEASONS) ?? [];
+  const guests = data?.standings.filter((s) => s.seasons < MIN_SEASONS) ?? [];
   return (
     <>
       <NavBar />
@@ -185,7 +187,7 @@ export default function RecordBookPage() {
             {/* All-Time Standings */}
             <h2 style={{ marginTop: "40px" }}>📈 All-Time Manager Standings</h2>
             <p style={{ color: "#94a3b8" }}>
-              Regular-season records, ranked by titles, then win %.
+                            Regular-season records, ranked by titles, then win %. Minimum 3 seasons.
             </p>
             <div style={{ overflowX: "auto", marginTop: "15px" }}>
               <table
@@ -208,7 +210,7 @@ export default function RecordBookPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.standings.map((s, i) => (
+                {qualified.map((s, i) => (
                     <tr key={s.ownerId} style={{ borderTop: "1px solid #334155" }}>
                       <td style={{ padding: "12px" }}>{i + 1}</td>
                       <td style={{ padding: "12px", fontWeight: "bold" }}>{s.manager}</td>
@@ -229,6 +231,22 @@ export default function RecordBookPage() {
                 </tbody>
               </table>
             </div>
+                        {guests.length > 0 && (
+              <div style={{ ...card("#475569"), marginTop: "20px" }}>
+                <h3>👋 Guest Appearances</h3>
+                <p style={{ color: "#94a3b8", marginBottom: "10px" }}>
+                  Managers with fewer than {MIN_SEASONS} seasons.
+                </p>
+                {guests.map((s) => (
+                  <p key={s.ownerId} style={{ marginTop: "6px" }}>
+                    <strong>{s.manager}</strong> ({s.latestTeam}) · {s.seasons}{" "}
+                    {s.seasons === 1 ? "season" : "seasons"} · {s.wins}-{s.losses}
+                    {s.ties > 0 ? `-${s.ties}` : ""} ·{" "}
+                    {(s.winPercentage * 100).toFixed(1)}%
+                  </p>
+                ))}
+              </div>
+            )}
           </>
         )}
       </main>
