@@ -25,6 +25,8 @@ export default function NavBar() {
       <Link href="/Records">🏆 League Records</Link>
 
       <Link href="/record-book">📖 Record Book</Link>
+
+      <Link href="/draft-history">📋 Draft History</Link>
     </nav>
   );
 }
