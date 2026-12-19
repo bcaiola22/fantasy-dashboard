@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import NavBar from "../Components/NavBar";
+import ThisWeekInHistory from "../Components/ThisWeekInHistory";
 
 type Champion = {
   year: number;
@@ -841,6 +842,7 @@ export default function RecordBookPage() {
             </div>
           </>
         )}
+                <ThisWeekInHistory />
       </main>
     </>
   );
