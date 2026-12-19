@@ -284,6 +284,27 @@ export async function GET() {
       (m) => isDone(m) && (!m.playoffTierType || m.playoffTierType === "NONE")
     );
 
+        // Head-to-head: regular season + real playoffs (no consolation).
+    const h2hGames = schedule.filter(
+      (m) =>
+        isDone(m) &&
+        (!m.playoffTierType ||
+          m.playoffTierType === "NONE" ||
+          m.playoffTierType === "WINNERS_BRACKET")
+    );
+
+    for (const m of h2hGames) {
+      const homeOwner = ownerIdOf(m.home!.teamId!);
+      const awayOwner = ownerIdOf(m.away!.teamId!);
+      const playoff = m.playoffTierType === "WINNERS_BRACKET";
+      const week = m.matchupPeriodId ?? 0;
+      const hp = m.home!.totalPoints!;
+      const ap = m.away!.totalPoints!;
+
+      addH2H(homeOwner, awayOwner, hp, ap, playoff, year, week);
+      addH2H(awayOwner, homeOwner, ap, hp, playoff, year, week);
+    }
+    
     for (const m of regular) {
       for (const side of [m.home!, m.away!]) {
         scores.push({
