@@ -7,6 +7,7 @@ type Matchup = {
   id?: number;
   matchupPeriodId?: number;
   winner?: string;
+playoffTierType?: string;
   home?: MatchupSide;
   away?: MatchupSide;
 };
@@ -105,8 +106,74 @@ export async function GET(request: Request) {
         Number.isFinite(matchup.home.totalPoints) &&
         Number.isFinite(matchup.away.totalPoints)
     );
+        // Regular season games only (no playoffs, no consolation).
+    const regularSeason = completed.filter(
+      (m) => !m.playoffTierType || m.playoffTierType === "NONE"
+    );
 
-    const scores = completed.flatMap((matchup) => [
+    // Real playoff games only.
+    const winnersBracket = matchups.filter(
+      (m) => m.playoffTierType === "WINNERS_BRACKET"
+    );
+
+    const playoffGamesPlayed = completed.filter(
+      (m) => m.playoffTierType === "WINNERS_BRACKET"
+    ).length;
+
+    // Find the championship game.
+    const finalPeriod = Math.max(
+      0,
+      ...winnersBracket.map((m) => m.matchupPeriodId ?? 0)
+    );
+
+    const finalGames = winnersBracket.filter(
+      (m) => m.matchupPeriodId === finalPeriod
+    );
+
+    const getWinnerId = (m: Matchup) =>
+      m.winner === "HOME" ? m.home?.teamId : m.winner === "AWAY" ? m.away?.teamId : undefined;
+
+    const semifinalWinners = new Set(
+      winnersBracket
+        .filter((m) => m.matchupPeriodId === finalPeriod - 1)
+        .map(getWinnerId)
+        .filter((id) => id !== undefined)
+    );
+
+    // If there's more than one final-week game, pick the one
+    // between the two semifinal winners.
+    const championshipGame =
+      finalGames.length === 1
+        ? finalGames[0]
+        : finalGames.find(
+            (m) =>
+              m.home?.teamId !== undefined &&
+              m.away?.teamId !== undefined &&
+              semifinalWinners.has(m.home.teamId) &&
+              semifinalWinners.has(m.away.teamId)
+          );
+
+    let champion = null;
+
+    if (
+      championshipGame &&
+      (championshipGame.winner === "HOME" || championshipGame.winner === "AWAY") &&
+      championshipGame.home?.teamId !== undefined &&
+      championshipGame.away?.teamId !== undefined
+    ) {
+      const homeWon = championshipGame.winner === "HOME";
+      const winSide = homeWon ? championshipGame.home : championshipGame.away;
+      const loseSide = homeWon ? championshipGame.away : championshipGame.home;
+
+      champion = {
+        team: getTeamName(winSide!.teamId!),
+        runnerUp: getTeamName(loseSide!.teamId!),
+        championPoints: winSide!.totalPoints ?? 0,
+        runnerUpPoints: loseSide!.totalPoints ?? 0,
+      };
+    }
+
+    const scores = regularSeason.flatMap((matchup) => [
       {
         teamId: matchup.home!.teamId!,
         team: getTeamName(matchup.home!.teamId!),
@@ -129,7 +196,7 @@ export async function GET(request: Request) {
       (a, b) => a.points - b.points
     )[0];
 // Calculate winning margins for completed matchups.
-const margins = completed
+const margins = regularSeason
   .filter(
     (matchup) =>
       matchup.home &&
@@ -205,7 +272,9 @@ const mostSeasonPoints = [...seasonTeams].sort(
     return Response.json(
   {
     season: year,
-    completedMatchups: completed.length,
+        completedMatchups: regularSeason.length,
+    playoffGamesPlayed,
+    champion,
 
     highestWeeklyScore: highest ?? null,
     lowestWeeklyScore: lowest ?? null,

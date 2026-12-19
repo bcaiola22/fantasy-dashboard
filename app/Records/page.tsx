@@ -29,9 +29,18 @@ type SeasonRecord = {
   winPercentage: number;
 };
 
+type Champion = {
+  team: string;
+  runnerUp: string;
+  championPoints: number;
+  runnerUpPoints: number;
+};
+
 type RecordsData = {
   season: number;
   completedMatchups: number;
+  playoffGamesPlayed: number;
+  champion: Champion | null;
 
   highestWeeklyScore: WeeklyRecord | null;
   lowestWeeklyScore: WeeklyRecord | null;
@@ -192,6 +201,42 @@ export default function RecordsPage() {
 
         {records && (
           <>
+                      <div
+              style={{
+                background: "linear-gradient(135deg, #78350f, #1e293b)",
+                padding: "30px",
+                borderRadius: "15px",
+                border: "2px solid #facc15",
+                marginTop: "30px",
+                textAlign: "center",
+              }}
+            >
+              <h2>🏆 {records.season} League Champion</h2>
+
+              {records.champion ? (
+                <>
+                  <h1
+                    style={{
+                      color: "#facc15",
+                      fontSize: "44px",
+                      marginTop: "15px",
+                    }}
+                  >
+                    {records.champion.team}
+                  </h1>
+
+                  <p style={{ marginTop: "10px", fontSize: "18px" }}>
+                    Defeated <strong>{records.champion.runnerUp}</strong>{" "}
+                    {records.champion.championPoints.toFixed(2)} –{" "}
+                    {records.champion.runnerUpPoints.toFixed(2)}
+                  </p>
+                </>
+              ) : (
+                <p style={{ color: "#94a3b8", marginTop: "15px" }}>
+                  Champion not decided yet.
+                </p>
+              )}
+            </div>
             <div
               style={{
                 display: "grid",
@@ -349,8 +394,13 @@ export default function RecordsPage() {
               <h2>📊 Season Matchup Data</h2>
 
               <p style={{ marginTop: "10px" }}>
-                Completed Matchups:{" "}
+                                Regular Season Matchups:{" "}
                 <strong>{records.completedMatchups}</strong>
+              </p>
+
+              <p style={{ marginTop: "10px" }}>
+                Playoff Games:{" "}
+                <strong>{records.playoffGamesPlayed}</strong>
               </p>
 
               <p
@@ -359,8 +409,8 @@ export default function RecordsPage() {
                   marginTop: "10px",
                 }}
               >
-                Records are calculated from ESPN matchup
-                                data for the {records.season} season.
+                                Records use regular-season games only.
+                Playoff and consolation games are excluded.
               </p>
             </div>
           </>
