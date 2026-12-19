@@ -1,0 +1,299 @@
+type Member = {
+  id: string;
+  displayName?: string;
+  firstName?: string;
+  lastName?: string;
+};
+
+type Team = {
+  id: number;
+  name?: string;
+  location?: string;
+  nickname?: string;
+  primaryOwner?: string;
+  owners?: string[];
+  record?: {
+    overall?: {
+      wins?: number;
+      losses?: number;
+      ties?: number;
+      pointsFor?: number;
+    };
+  };
+};
+
+type Side = { teamId?: number; totalPoints?: number };
+
+type Matchup = {
+  matchupPeriodId?: number;
+  winner?: string;
+  playoffTierType?: string;
+  home?: Side;
+  away?: Side;
+};
+
+type ManagerStats = {
+  ownerId: string;
+  manager: string;
+  latestTeam: string;
+  seasons: number;
+  wins: number;
+  losses: number;
+  ties: number;
+  pointsFor: number;
+  titles: number;
+  finals: number;
+  championYears: number[];
+};
+
+const YEARS = [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
+
+const isDone = (m: Matchup) =>
+  (m.winner === "HOME" || m.winner === "AWAY" || m.winner === "TIE") &&
+  typeof m.home?.totalPoints === "number" &&
+  typeof m.away?.totalPoints === "number" &&
+  m.home?.teamId !== undefined &&
+  m.away?.teamId !== undefined;
+
+// Same championship logic as the Records page.
+function findFinal(schedule: Matchup[]) {
+  const bracket = schedule.filter(
+    (m) => m.playoffTierType === "WINNERS_BRACKET"
+  );
+  if (bracket.length === 0) return null;
+
+  const finalPeriod = Math.max(...bracket.map((m) => m.matchupPeriodId ?? 0));
+  const finals = bracket.filter((m) => m.matchupPeriodId === finalPeriod);
+
+  const winnerId = (m: Matchup) =>
+    m.winner === "HOME" ? m.home?.teamId : m.winner === "AWAY" ? m.away?.teamId : undefined;
+
+  const semiWinners = new Set(
+    bracket
+      .filter((m) => m.matchupPeriodId === finalPeriod - 1)
+      .map(winnerId)
+      .filter((id) => id !== undefined)
+  );
+
+  const game =
+    finals.length === 1
+      ? finals[0]
+      : finals.find((m) => {
+          const homeId = m.home?.teamId;
+          const awayId = m.away?.teamId;
+          return (
+            homeId !== undefined &&
+            awayId !== undefined &&
+            semiWinners.has(homeId) &&
+            semiWinners.has(awayId)
+          );
+        });
+
+  if (!game || (game.winner !== "HOME" && game.winner !== "AWAY")) return null;
+
+  const homeWon = game.winner === "HOME";
+  const w = homeWon ? game.home! : game.away!;
+  const l = homeWon ? game.away! : game.home!;
+
+  return {
+    winnerId: w.teamId!,
+    loserId: l.teamId!,
+    winnerPoints: w.totalPoints ?? 0,
+    loserPoints: l.totalPoints ?? 0,
+  };
+}
+
+export async function GET() {
+  const leagueId = process.env.ESPN_LEAGUE_ID;
+  const espnS2 = process.env.ESPN_S2;
+  const swid = process.env.ESPN_SWID;
+
+  if (!leagueId || !espnS2 || !swid) {
+    return Response.json({ error: "ESPN configuration missing" }, { status: 500 });
+  }
+
+  // Load all seasons at the same time.
+  const seasons = await Promise.all(
+    YEARS.map(async (year) => {
+      try {
+        const url = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${year}/segments/0/leagues/${leagueId}?view=mMatchupScore&view=mTeam`;
+
+        const res = await fetch(url, {
+          headers: {
+            Cookie: `espn_s2=${espnS2}; SWID=${swid}`,
+            Accept: "application/json",
+          },
+          cache: "no-store",
+        });
+
+        if (!res.ok) return null;
+        return { year, data: await res.json() };
+      } catch {
+        return null;
+      }
+    })
+  );
+
+  const managers = new Map<string, ManagerStats>();
+  const champions: {
+    year: number;
+    team: string;
+    manager: string;
+    runnerUp: string;
+    score: string;
+  }[] = [];
+  const scores: { year: number; week: number; team: string; manager: string; points: number }[] = [];
+  const margins: {
+    year: number;
+    week: number;
+    winner: string;
+    loser: string;
+    margin: number;
+    score: string;
+  }[] = [];
+
+  for (const season of seasons) {
+    if (!season) continue;
+
+    const { year, data } = season;
+    const teams: Team[] = Array.isArray(data.teams) ? data.teams : [];
+    const members: Member[] = Array.isArray(data.members) ? data.members : [];
+    const schedule: Matchup[] = Array.isArray(data.schedule) ? data.schedule : [];
+
+    const teamName = (id: number) => {
+      const t = teams.find((x) => x.id === id);
+      return (
+        t?.name ||
+        [t?.location, t?.nickname].filter(Boolean).join(" ") ||
+        `Team ${id}`
+      );
+    };
+
+    const ownerIdOf = (id: number) => {
+      const t = teams.find((x) => x.id === id);
+      return t?.primaryOwner ?? t?.owners?.[0] ?? `${year}-team-${id}`;
+    };
+
+    const managerName = (ownerId: string) => {
+      const m = members.find((x) => x.id === ownerId);
+      const full = [m?.firstName, m?.lastName].filter(Boolean).join(" ");
+      return full || m?.displayName || "Unknown Manager";
+    };
+
+    // Add each team's regular-season record to its manager.
+    for (const t of teams) {
+      const ownerId = ownerIdOf(t.id);
+      const r = t.record?.overall;
+
+      const stats = managers.get(ownerId) ?? {
+        ownerId,
+        manager: managerName(ownerId),
+        latestTeam: teamName(t.id),
+        seasons: 0,
+        wins: 0,
+        losses: 0,
+        ties: 0,
+        pointsFor: 0,
+        titles: 0,
+        finals: 0,
+        championYears: [],
+      };
+
+      stats.seasons += 1;
+      stats.wins += r?.wins ?? 0;
+      stats.losses += r?.losses ?? 0;
+      stats.ties += r?.ties ?? 0;
+      stats.pointsFor += r?.pointsFor ?? 0;
+      stats.latestTeam = teamName(t.id);
+      stats.manager = managerName(ownerId);
+
+      managers.set(ownerId, stats);
+    }
+
+    // Regular-season games for all-time records.
+    const regular = schedule.filter(
+      (m) => isDone(m) && (!m.playoffTierType || m.playoffTierType === "NONE")
+    );
+
+    for (const m of regular) {
+      for (const side of [m.home!, m.away!]) {
+        scores.push({
+          year,
+          week: m.matchupPeriodId ?? 0,
+          team: teamName(side.teamId!),
+          manager: managerName(ownerIdOf(side.teamId!)),
+          points: side.totalPoints!,
+        });
+      }
+
+      const h = m.home!.totalPoints!;
+      const a = m.away!.totalPoints!;
+      if (h === a) continue;
+
+      const homeWon = h > a;
+      margins.push({
+        year,
+        week: m.matchupPeriodId ?? 0,
+        winner: teamName(homeWon ? m.home!.teamId! : m.away!.teamId!),
+        loser: teamName(homeWon ? m.away!.teamId! : m.home!.teamId!),
+        margin: Math.abs(h - a),
+        score: `${Math.max(h, a).toFixed(2)} – ${Math.min(h, a).toFixed(2)}`,
+      });
+    }
+
+    // Champion for this season.
+    const final = findFinal(schedule);
+    if (final) {
+      const champOwner = ownerIdOf(final.winnerId);
+      const runnerOwner = ownerIdOf(final.loserId);
+
+      const champ = managers.get(champOwner);
+      if (champ) {
+        champ.titles += 1;
+        champ.finals += 1;
+        champ.championYears.push(year);
+      }
+
+      const runner = managers.get(runnerOwner);
+      if (runner) runner.finals += 1;
+
+      champions.push({
+        year,
+        team: teamName(final.winnerId),
+        manager: managerName(champOwner),
+        runnerUp: teamName(final.loserId),
+        score: `${final.winnerPoints.toFixed(2)} – ${final.loserPoints.toFixed(2)}`,
+      });
+    }
+  }
+
+  const standings = [...managers.values()]
+    .map((s) => {
+      const games = s.wins + s.losses + s.ties;
+      return {
+        ...s,
+        games,
+        winPercentage: games > 0 ? (s.wins + s.ties * 0.5) / games : 0,
+        pointsPerGame: games > 0 ? s.pointsFor / games : 0,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.titles - a.titles ||
+        b.winPercentage - a.winPercentage ||
+        b.pointsPerGame - a.pointsPerGame
+    );
+
+  return Response.json(
+    {
+      seasonsLoaded: seasons.filter(Boolean).map((s) => s!.year),
+      champions: champions.sort((a, b) => b.year - a.year),
+      standings,
+      highestScore: [...scores].sort((a, b) => b.points - a.points)[0] ?? null,
+      lowestScore: [...scores].sort((a, b) => a.points - b.points)[0] ?? null,
+      biggestBlowout: [...margins].sort((a, b) => b.margin - a.margin)[0] ?? null,
+      closestVictory: [...margins].sort((a, b) => a.margin - b.margin)[0] ?? null,
+    },
+    { headers: { "Cache-Control": "private, no-store" } }
+  );
+}
