@@ -24,15 +24,6 @@ type PlayerStat = {
   appliedTotal?: number;
 };
 
-type KonaPlayer = {
-  id: number;
-  player?: {
-    fullName?: string;
-    defaultPositionId?: number;
-    stats?: PlayerStat[];
-  };
-};
-
 const VALID_YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019];
 
 const POSITIONS: Record<number, string> = {
@@ -93,46 +84,88 @@ export async function GET(request: Request) {
       return [m?.firstName, m?.lastName].filter(Boolean).join(" ") || m?.displayName || "";
     };
 
-    // 2. Player names + season points for every drafted player.
+        // 2a. Names + positions from ESPN's full player list.
+    const namesRes = await fetch(
+      `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${year}/players?view=players_wl`,
+      {
+        headers: {
+          Cookie: cookie,
+          Accept: "application/json",
+          "X-Fantasy-Filter": JSON.stringify({ filterActive: null }),
+        },
+        cache: "no-store",
+      }
+    );
+
+    const namesList: { id: number; fullName?: string; defaultPositionId?: number }[] =
+      namesRes.ok ? await namesRes.json() : [];
+
+    const nameMap = new Map(
+      (Array.isArray(namesList) ? namesList : []).map((p) => [p.id, p])
+    );
+
+    // 2b. Season points from ESPN player cards.
     const playerIds = picks.map((p) => p.playerId!);
 
-    const filter = {
+    const cardFilter = {
       players: {
         filterIds: { value: playerIds },
-        limit: playerIds.length + 10,
-        filterStatsForSourceIds: { value: [0] },
-        filterStatsForSplitTypeIds: { value: [0] },
+        filterStatsForTopScoringPeriodIds: {
+          value: 17,
+          additionalValue: [`00${year}`, `10${year}`],
+        },
       },
     };
 
-    const playerRes = await fetch(`${base}?view=kona_player_info&scoringPeriodId=0`, {
+    const cardRes = await fetch(`${base}?view=kona_playercard`, {
       headers: {
         Cookie: cookie,
         Accept: "application/json",
-        "X-Fantasy-Filter": JSON.stringify(filter),
+        "X-Fantasy-Filter": JSON.stringify(cardFilter),
       },
       cache: "no-store",
     });
 
-    const playerData = playerRes.ok ? await playerRes.json() : { players: [] };
-    const players: KonaPlayer[] = Array.isArray(playerData.players) ? playerData.players : [];
+    const cardData = cardRes.ok ? await cardRes.json() : { players: [] };
+    const cards: {
+      id: number;
+      player?: { stats?: (PlayerStat & { id?: string })[] };
+    }[] = Array.isArray(cardData.players) ? cardData.players : [];
+
+    const pointsMap = new Map<number, number>();
+
+    for (const c of cards) {
+      const seasonStat = c.player?.stats?.find(
+        (s) =>
+          s.id === `00${year}` ||
+          (s.seasonId === year && s.statSourceId === 0 && s.statSplitTypeId === 0)
+      );
+      if (typeof seasonStat?.appliedTotal === "number") {
+        pointsMap.set(c.id, seasonStat.appliedTotal);
+      }
+    }
 
     const playerInfo = new Map(
-      players.map((p) => {
-        const seasonStat = p.player?.stats?.find(
-          (s) => s.seasonId === year && s.statSourceId === 0 && s.statSplitTypeId === 0
-        );
+      playerIds.map((id) => {
+        const n = nameMap.get(id);
         return [
-          p.id,
+          id,
           {
-            name: p.player?.fullName ?? `Player ${p.id}`,
-            position: POSITIONS[p.player?.defaultPositionId ?? 0] ?? "?",
-            points:
-              typeof seasonStat?.appliedTotal === "number" ? seasonStat.appliedTotal : null,
+            name: n?.fullName ?? `Player ${id}`,
+            position: POSITIONS[n?.defaultPositionId ?? 0] ?? "?",
+            points: pointsMap.get(id) ?? null,
           },
         ];
       })
     );
+
+    const debug = {
+      namesStatus: namesRes.status,
+      namesFound: playerIds.filter((id) => nameMap.has(id)).length,
+      cardsStatus: cardRes.status,
+      cardsReturned: cards.length,
+      pointsFound: pointsMap.size,
+    };
 
     // 3. Combine and rank.
     const board = picks
@@ -174,6 +207,7 @@ export async function GET(request: Request) {
         year,
         totalPicks: withValue.length,
         playersWithPoints: ranked.length,
+        debug,
         board: withValue,
       },
       { headers: { "Cache-Control": "private, no-store" } }
