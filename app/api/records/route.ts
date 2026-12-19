@@ -26,7 +26,7 @@ type ESPNTeam = {
   };
 };
 
-export async function GET() {
+export async function GET(request: Request) {
   const leagueId = process.env.ESPN_LEAGUE_ID;
   const espnS2 = process.env.ESPN_S2;
   const swid = process.env.ESPN_SWID;
@@ -37,10 +37,21 @@ export async function GET() {
       { status: 500 }
     );
   }
+  // Read ?year= from the URL. Default to 2026.
+  const { searchParams } = new URL(request.url);
+  const year = Number(searchParams.get("year") ?? 2026);
 
+  const validYears = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019];
+
+  if (!validYears.includes(year)) {
+    return Response.json(
+      { error: "Season not available" },
+      { status: 400 }
+    );
+  }
   try {
     const url =
-      `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/segments/0/leagues/${leagueId}?view=mMatchupScore&view=mTeam`;
+      `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${year}/segments/0/leagues/${leagueId}?view=mMatchupScore&view=mTeam`;
 
     const response = await fetch(url, {
       headers: {
@@ -193,7 +204,7 @@ const mostSeasonPoints = [...seasonTeams].sort(
 )[0];
     return Response.json(
   {
-    season: 2026,
+    season: year,
     completedMatchups: completed.length,
 
     highestWeeklyScore: highest ?? null,
