@@ -10,11 +10,37 @@ type WeeklyRecord = {
   points: number;
 };
 
+type MatchupRecord = {
+  week: number;
+  winner: string;
+  loser: string;
+  winningPoints: number;
+  losingPoints: number;
+  margin: number;
+};
+
+type SeasonRecord = {
+  teamId: number;
+  team: string;
+  wins: number;
+  losses: number;
+  ties: number;
+  pointsFor: number;
+  winPercentage: number;
+};
+
 type RecordsData = {
   season: number;
   completedMatchups: number;
+
   highestWeeklyScore: WeeklyRecord | null;
   lowestWeeklyScore: WeeklyRecord | null;
+
+  biggestBlowout: MatchupRecord | null;
+  closestVictory: MatchupRecord | null;
+
+  bestSeasonRecord: SeasonRecord | null;
+  mostSeasonPoints: SeasonRecord | null;
 };
 
 export default function RecordsPage() {
@@ -141,6 +167,130 @@ export default function RecordsPage() {
                 records.lowestWeeklyScore,
                 "#60a5fa"
               )}
+              {/* Biggest Blowout */}
+<div
+  style={{
+    backgroundColor: "#1e293b",
+    padding: "30px",
+    borderRadius: "15px",
+    border: "1px solid #f97316",
+  }}
+>
+  <h2>💥 Biggest Blowout</h2>
+
+  {records.biggestBlowout ? (
+    <>
+      <h1 style={{ color: "#f97316", marginTop: "15px" }}>
+        {records.biggestBlowout.margin.toFixed(2)} PTS
+      </h1>
+
+      <h3 style={{ marginTop: "15px" }}>
+        {records.biggestBlowout.winner}
+      </h3>
+
+      <p>Defeated {records.biggestBlowout.loser}</p>
+
+      <p style={{ color: "#94a3b8" }}>
+        Week {records.biggestBlowout.week}
+      </p>
+    </>
+  ) : (
+    <p>No completed matchup data available.</p>
+  )}
+</div>
+
+{/* Closest Victory */}
+<div
+  style={{
+    backgroundColor: "#1e293b",
+    padding: "30px",
+    borderRadius: "15px",
+    border: "1px solid #eab308",
+  }}
+>
+  <h2>😱 Closest Victory</h2>
+
+  {records.closestVictory ? (
+    <>
+      <h1 style={{ color: "#eab308", marginTop: "15px" }}>
+        {records.closestVictory.margin.toFixed(2)} PTS
+      </h1>
+
+      <h3 style={{ marginTop: "15px" }}>
+        {records.closestVictory.winner}
+      </h3>
+
+      <p>Defeated {records.closestVictory.loser}</p>
+
+      <p style={{ color: "#94a3b8" }}>
+        Week {records.closestVictory.week}
+      </p>
+    </>
+  ) : (
+    <p>No completed matchup data available.</p>
+  )}
+</div>
+
+{/* Best Season Record */}
+<div
+  style={{
+    backgroundColor: "#1e293b",
+    padding: "30px",
+    borderRadius: "15px",
+    border: "1px solid #a78bfa",
+  }}
+>
+  <h2>🏆 Best Season Record</h2>
+
+  {records.bestSeasonRecord ? (
+    <>
+      <h1 style={{ color: "#a78bfa", marginTop: "15px" }}>
+        {records.bestSeasonRecord.wins}-
+        {records.bestSeasonRecord.losses}
+        {records.bestSeasonRecord.ties > 0
+          ? `-${records.bestSeasonRecord.ties}`
+          : ""}
+      </h1>
+
+      <h3 style={{ marginTop: "15px" }}>
+        {records.bestSeasonRecord.team}
+      </h3>
+
+      <p style={{ color: "#94a3b8" }}>
+        Winning Percentage:{" "}
+        {(records.bestSeasonRecord.winPercentage * 100).toFixed(1)}%
+      </p>
+    </>
+  ) : (
+    <p>Season record unavailable.</p>
+  )}
+</div>
+
+{/* Most Season Points */}
+<div
+  style={{
+    backgroundColor: "#1e293b",
+    padding: "30px",
+    borderRadius: "15px",
+    border: "1px solid #22c55e",
+  }}
+>
+  <h2>🔥 Most Season Points</h2>
+
+  {records.mostSeasonPoints ? (
+    <>
+      <h1 style={{ color: "#22c55e", marginTop: "15px" }}>
+        {records.mostSeasonPoints.pointsFor.toFixed(2)}
+      </h1>
+
+      <h3 style={{ marginTop: "15px" }}>
+        {records.mostSeasonPoints.team}
+      </h3>
+    </>
+  ) : (
+    <p>Season points unavailable.</p>
+  )}
+</div>
             </div>
 
             <div

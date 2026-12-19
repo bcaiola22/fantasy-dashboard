@@ -16,6 +16,14 @@ type ESPNTeam = {
   name?: string;
   location?: string;
   nickname?: string;
+  record?: {
+    overall?: {
+      wins?: number;
+      losses?: number;
+      ties?: number;
+      pointsFor?: number;
+    };
+  };
 };
 
 export async function GET() {
@@ -109,14 +117,94 @@ export async function GET() {
     const lowest = [...scores].sort(
       (a, b) => a.points - b.points
     )[0];
+// Calculate winning margins for completed matchups.
+const margins = completed
+  .filter(
+    (matchup) =>
+      matchup.home &&
+      matchup.away &&
+      typeof matchup.home.totalPoints === "number" &&
+      typeof matchup.away.totalPoints === "number"
+  )
+  .map((matchup) => {
+    const homePoints = matchup.home!.totalPoints!;
+    const awayPoints = matchup.away!.totalPoints!;
 
+    const homeWon = homePoints > awayPoints;
+
+    const winningTeamId = homeWon
+      ? matchup.home!.teamId!
+      : matchup.away!.teamId!;
+
+    const losingTeamId = homeWon
+      ? matchup.away!.teamId!
+      : matchup.home!.teamId!;
+
+    return {
+      week: matchup.matchupPeriodId!,
+      winner: getTeamName(winningTeamId),
+      loser: getTeamName(losingTeamId),
+      winningPoints: Math.max(homePoints, awayPoints),
+      losingPoints: Math.min(homePoints, awayPoints),
+      margin: Math.abs(homePoints - awayPoints),
+    };
+  })
+  .filter((matchup) => matchup.margin > 0);
+
+const biggestBlowout = [...margins].sort(
+  (a, b) => b.margin - a.margin
+)[0];
+
+const closestVictory = [...margins].sort(
+  (a, b) => a.margin - b.margin
+)[0];
+
+// Calculate season records.
+const seasonTeams = teams.map((team) => {
+  const record = team.record?.overall;
+
+  const wins = record?.wins ?? 0;
+  const losses = record?.losses ?? 0;
+  const ties = record?.ties ?? 0;
+
+  const games = wins + losses + ties;
+
+  return {
+    teamId: team.id,
+    team: getTeamName(team.id),
+    wins,
+    losses,
+    ties,
+    pointsFor: record?.pointsFor ?? 0,
+    winPercentage:
+      games > 0 ? (wins + ties * 0.5) / games : 0,
+  };
+});
+
+const bestSeasonRecord = [...seasonTeams].sort(
+  (a, b) =>
+    b.winPercentage - a.winPercentage ||
+    b.wins - a.wins ||
+    b.pointsFor - a.pointsFor
+)[0];
+
+const mostSeasonPoints = [...seasonTeams].sort(
+  (a, b) => b.pointsFor - a.pointsFor
+)[0];
     return Response.json(
-      {
-        season: 2026,
-        completedMatchups: completed.length,
-        highestWeeklyScore: highest ?? null,
-        lowestWeeklyScore: lowest ?? null,
-      },
+  {
+    season: 2026,
+    completedMatchups: completed.length,
+
+    highestWeeklyScore: highest ?? null,
+    lowestWeeklyScore: lowest ?? null,
+
+    biggestBlowout: biggestBlowout ?? null,
+    closestVictory: closestVictory ?? null,
+
+    bestSeasonRecord: bestSeasonRecord ?? null,
+    mostSeasonPoints: mostSeasonPoints ?? null,
+  },
       {
         headers: {
           "Cache-Control": "private, no-store",
