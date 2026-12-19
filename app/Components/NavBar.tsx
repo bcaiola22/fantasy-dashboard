@@ -21,6 +21,8 @@ export default function NavBar() {
       <Link href="/Teams">👥 Teams</Link>
 
       <Link href="/Compare">⚔️ Player Comparison</Link>
+
+      <Link href="/Records">🏆 League Records</Link>
     </nav>
   );
 }
