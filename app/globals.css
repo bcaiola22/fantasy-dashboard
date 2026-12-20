@@ -125,3 +125,30 @@ main {
     -webkit-overflow-scrolling: touch;
   }
 }
+/* ===== Menu fixes ===== */
+.pjp-nav {
+  display: block !important;
+}
+.pjp-link {
+  font-size: 15px;
+  padding: 6px 8px;
+}
+
+@media (max-width: 768px) {
+  .pjp-nav-top {
+    width: 100%;
+  }
+  .pjp-brand {
+    white-space: nowrap;
+  }
+  .pjp-menu-btn {
+    white-space: nowrap;
+  }
+  .pjp-links {
+    width: 100%;
+  }
+  .pjp-link {
+    font-size: 17px;
+    padding: 12px;
+  }
+}
