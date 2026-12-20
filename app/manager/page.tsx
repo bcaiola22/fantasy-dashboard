@@ -29,7 +29,10 @@ export default function ManagersPage() {
       .then((d) =>
         setList(
           [...(d.standings ?? [])].sort(
-            (a: Manager, b: Manager) => b.titles - a.titles || b.winPercentage - a.winPercentage
+            (a: Manager, b: Manager) =>
+  (b.seasons >= 3 ? 1 : 0) - (a.seasons >= 3 ? 1 : 0) ||
+  b.titles - a.titles ||
+  b.winPercentage - a.winPercentage - a.winPercentage
           )
         )
       )
