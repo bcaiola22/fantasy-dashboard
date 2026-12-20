@@ -37,3 +37,91 @@ main {
   padding: 20px;
   margin-bottom: 15px;
 }
+
+/* ===== PJP BOYS menu ===== */
+.pjp-nav {
+  background: #0f172a;
+  border-bottom: 1px solid #334155;
+  padding: 10px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+.pjp-nav-top {
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+}
+.pjp-brand {
+  color: white;
+  font-weight: 800;
+  font-size: 20px;
+  text-decoration: none;
+}
+.pjp-menu-btn {
+  background: #1e293b;
+  color: white;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.pjp-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.pjp-link {
+  color: white;
+  font-weight: 700;
+  text-decoration: none;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.pjp-link:hover {
+  background: #1e293b;
+}
+.pjp-active {
+  border-color: #e2e8f0;
+}
+
+/* ===== Phones ===== */
+@media (max-width: 768px) {
+  .pjp-nav-top {
+    display: flex;
+  }
+  .pjp-links {
+    display: none;
+    flex-direction: column;
+    margin-top: 10px;
+  }
+  .pjp-links.pjp-open {
+    display: flex;
+  }
+  .pjp-link {
+    padding: 12px;
+    font-size: 17px;
+    border-bottom: 1px solid #1e293b;
+  }
+
+  main {
+    padding: 12px !important;
+  }
+  h1 {
+    font-size: 28px !important;
+  }
+  h2 {
+    font-size: 22px !important;
+  }
+
+  /* Wide tables scroll sideways instead of squishing */
+  table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+}

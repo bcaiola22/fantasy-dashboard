@@ -1,37 +1,58 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
+const LINKS = [
+  { href: "/", label: "🏠 Dashboard" },
+  { href: "/Standings", label: "🏆 Standings" },
+  { href: "/PowerRankings", label: "📈 Power Rankings" },
+  { href: "/Teams", label: "👥 Teams" },
+  { href: "/Compare", label: "⚔️ Player Comparison" },
+  { href: "/Records", label: "🏆 League Records" },
+  { href: "/record-book", label: "📖 Record Book" },
+  { href: "/draft-history", label: "📋 Draft History" },
+  { href: "/waivers", label: "🧲 Waiver Wire Heroes" },
+  { href: "/manager", label: "👤 Manager Profiles" },
+];
+
 export default function NavBar() {
+  const [open, setOpen] = useState(false);
+  const [path, setPath] = useState("");
+
+  useEffect(() => {
+    setPath(window.location.pathname);
+  }, []);
+
+  const isActive = (href: string) =>
+    href === "/" ? path === "/" : path.toLowerCase().startsWith(href.toLowerCase());
+
   return (
-    <nav
-      style={{
-        display: "flex",
-        gap: "15px",
-        padding: "15px",
-        borderBottom: "1px solid #ccc",
-        marginBottom: "20px",
-        flexWrap: "wrap",
-      }}
-    >
-      <Link href="/">🏠 Dashboard</Link>
+    <nav className="pjp-nav">
+      <div className="pjp-nav-top">
+        <Link href="/" className="pjp-brand" onClick={() => setOpen(false)}>
+          🏈 PJP BOYS
+        </Link>
+        <button className="pjp-menu-btn" onClick={() => setOpen(!open)} aria-label="Menu">
+          {open ? "✕ Close" : "☰ Menu"}
+        </button>
+      </div>
 
-      <Link href="/Standings">🏆 Standings</Link>
-
-      <Link href="/PowerRankings">📈 Power Rankings</Link>
-
-      <Link href="/Teams">👥 Teams</Link>
-
-      <Link href="/Compare">⚔️ Player Comparison</Link>
-
-      <Link href="/Records">🏆 League Records</Link>
-
-      <Link href="/record-book">📖 Record Book</Link>
-
-      <Link href="/draft-history">📋 Draft History</Link>
-
-      <Link href="/waivers">🧲 Waiver Wire Heroes</Link>
-
-      <Link href="/manager">👤 Manager Profiles</Link>
-
+      <div className={`pjp-links ${open ? "pjp-open" : ""}`}>
+        {LINKS.map((l) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            onClick={() => {
+              setOpen(false);
+              setPath(l.href);
+            }}
+            className={`pjp-link ${isActive(l.href) ? "pjp-active" : ""}`}
+          >
+            {l.label}
+          </Link>
+        ))}
+      </div>
     </nav>
   );
 }
