@@ -403,7 +403,22 @@ export async function GET() {
         }
       }
     }
-    
+        // Seasons still in progress: mark teams in the playoff bracket
+    // (scheduled, in progress or on a bye) as "In Playoffs".
+    for (const m of schedule) {
+      if (m.playoffTierType !== "WINNERS_BRACKET") continue;
+      if (isDone(m)) continue;
+
+      for (const side of [m.home, m.away]) {
+        if (!side?.teamId) continue;
+        const stats = managers.get(ownerIdOf(side.teamId));
+        const season = stats?.history.find((h) => h.year === year);
+        if (season && season.result === "Missed Playoffs") {
+          season.result = "In Playoffs";
+        }
+      }
+    }
+
     for (const m of regular) {
             const pairs: [Side, Side][] = [
         [m.home!, m.away!],

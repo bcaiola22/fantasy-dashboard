@@ -56,7 +56,7 @@ const YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019];
 function resultColor(r: string) {
   if (r === "Champion") return "#eab308";
   if (r === "Runner-up") return "#94a3b8";
-  if (r === "Made Playoffs") return "#22c55e";
+    if (r === "Made Playoffs" || r === "In Playoffs") return "#22c55e";
   return "#64748b";
 }
 
