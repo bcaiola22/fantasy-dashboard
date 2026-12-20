@@ -13,6 +13,7 @@ const LINKS = [
   { href: "/record-book", label: "📖 Record Book" },
   { href: "/draft-history", label: "📋 Draft History" },
   { href: "/waivers", label: "🧲 Waiver Wire Heroes" },
+    { href: "/trades", label: "🔄 Trades" },
   { href: "/manager", label: "👤 Manager Profiles" },
 ];
 
