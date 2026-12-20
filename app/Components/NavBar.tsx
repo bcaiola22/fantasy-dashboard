@@ -29,6 +29,9 @@ export default function NavBar() {
       <Link href="/draft-history">📋 Draft History</Link>
 
       <Link href="/waivers">🧲 Waiver Wire Heroes</Link>
+
+      <Link href="/managers">👤 Manager Profiles</Link>
+
     </nav>
   );
 }
