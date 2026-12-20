@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import NavBar from "../Components/NavBar";
 
 type Pickup = {
   year: number;
@@ -85,7 +86,9 @@ export default function WaiversPage() {
   const td: React.CSSProperties = { padding: 8 };
 
   return (
-    <main style={{ maxWidth: 1200, margin: "0 auto", padding: 24 }}>
+    <>
+<NavBar />
+<main style={{ maxWidth: 1200, margin: "0 auto", padding: 24 }}>
       <h1 style={{ fontSize: 36, fontWeight: 700, margin: 0 }}>🧲 Waiver Wire Heroes</h1>
       <p style={{ color: "#94a3b8" }}>
         The best pickups in PJP BOYS history, judged by points scored in the starting lineup of the
@@ -242,5 +245,6 @@ export default function WaiversPage() {
         </>
       )}
     </main>
+    </>
   );
 }
