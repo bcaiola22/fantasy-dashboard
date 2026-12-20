@@ -81,6 +81,7 @@ export function ManagerProfile() {
   const [waiverCount, setWaiverCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+    const [h2h, setH2h] = useState<any[]>([]);
 
   // Record Book + Draft data
   useEffect(() => {
@@ -93,6 +94,9 @@ export function ManagerProfile() {
         setAll(list);
         const found = list.find((m) => slugify(m.manager) === slug) ?? null;
         setMe(found);
+                if (found) {
+          setH2h((alltime.headToHead ?? []).filter((r: any) => r.ownerId === found.ownerId));
+        }
 
         if (found && drafts?.managers) {
           const ranked = drafts.managers.filter((m: any) => m.drafts.length >= 3);
@@ -280,6 +284,83 @@ export function ManagerProfile() {
                     </td>
                   </tr>
                 ))}
+            </tbody>
+          </table>
+        </div>
+        {/* Head-to-Head */}
+        <div style={card}>
+          <h2 style={{ fontSize: 26, margin: 0 }}>⚔️ Head-to-Head</h2>
+          <p style={{ color: "#94a3b8", marginTop: 4 }}>
+            Regular season record vs. every manager, plus playoff meetings.
+          </p>
+          <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 8 }}>
+            <thead>
+              <tr style={{ borderBottom: "1px solid #334155" }}>
+                <th style={th}>Opponent</th>
+                <th style={th}>Record</th>
+                <th style={th}>Playoffs</th>
+                <th style={th}>Avg Score</th>
+                <th style={th}>Last Meeting</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...h2h]
+                .map((r) => {
+                  const games = r.wins + r.losses + r.ties;
+                  const all = games + r.playoffWins + r.playoffLosses;
+                  return { ...r, games, all, pct: games ? (r.wins + r.ties / 2) / games : 0 };
+                })
+                .sort((a, b) => b.pct - a.pct || b.games - a.games)
+                .map((r) => {
+                  const opp = all.find((m) => m.ownerId === r.opponentId);
+                  const name = opp ? clean(opp.manager) : "Unknown";
+                  const color =
+                    r.wins > r.losses ? "#22c55e" : r.wins < r.losses ? "#ef4444" : "#eab308";
+                  return (
+                    <tr key={r.opponentId} style={{ borderBottom: "1px solid #334155" }}>
+                      <td style={td}>
+                        {opp ? (
+                          <Link href={`/manager/${slugify(opp.manager)}`} style={{ color: "#60a5fa" }}>
+                            {name}
+                          </Link>
+                        ) : (
+                          name
+                        )}
+                      </td>
+                      <td style={{ ...td, color, fontWeight: 700 }}>
+                        {r.wins}-{r.losses}
+                        {r.ties ? `-${r.ties}` : ""}
+                      </td>
+                      <td style={td}>
+                        {r.playoffWins + r.playoffLosses > 0 ? `${r.playoffWins}-${r.playoffLosses}` : "–"}
+                      </td>
+                      <td style={td}>
+                        {r.all ? `${(r.pointsFor / r.all).toFixed(1)} – ${(r.pointsAgainst / r.all).toFixed(1)}` : "–"}
+                      </td>
+                      <td style={td}>
+                        {r.lastMeeting ? (
+                          <>
+                            <span
+                              style={{
+                                color: r.lastMeeting.result === "W" ? "#22c55e" : r.lastMeeting.result === "L" ? "#ef4444" : "#eab308",
+                                fontWeight: 700,
+                              }}
+                            >
+                              {r.lastMeeting.result}
+                            </span>{" "}
+                            {r.lastMeeting.score}{" "}
+                            <span style={{ color: "#94a3b8", fontSize: 13 }}>
+                              ({r.lastMeeting.year} Wk {r.lastMeeting.week}
+                              {r.lastMeeting.playoff ? " · Playoffs" : ""})
+                            </span>
+                          </>
+                        ) : (
+                          "–"
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
             </tbody>
           </table>
         </div>
