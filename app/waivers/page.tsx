@@ -74,6 +74,10 @@ export default function WaiversPage() {
   }, [pickups]);
 
   const king = managers[0];
+    const minPickups = season === "all" ? 50 : 10;
+  const efficient = [...managers]
+    .filter((m) => m.adds >= minPickups)
+    .sort((a, b) => b.points / b.adds - a.points / a.adds)[0];
 
   const card: React.CSSProperties = {
     background: "#1e293b",
@@ -157,7 +161,20 @@ export default function WaiversPage() {
               </p>
             </div>
           )}
-
+          {efficient && (
+            <div style={{ ...card, border: "1px solid #22c55e" }}>
+              <h2 style={{ fontSize: 26, margin: 0 }}>
+                🎯 Efficiency Crown{season === "all" ? " (All-Time)" : ` (${season})`}
+              </h2>
+              <p style={{ fontSize: 22, fontWeight: 700, margin: "8px 0" }}>{efficient.manager}</p>
+              <p style={{ color: "#94a3b8", margin: 0 }}>
+                {(efficient.points / efficient.adds).toFixed(1)} starting points per pickup ·{" "}
+                {efficient.adds} pickups ·{" "}
+                {Math.round((efficient.hits / efficient.adds) * 100)}% hit rate
+                <span style={{ fontSize: 12 }}> (min {minPickups} pickups)</span>
+              </p>
+            </div>
+          )}
           <div style={card}>
             <h2 style={{ fontSize: 26, margin: 0 }}>💎 Top Pickups</h2>
             <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 12 }}>
@@ -205,6 +222,7 @@ export default function WaiversPage() {
                   <th style={th}>Pickups</th>
                   <th style={th}>Hits</th>
                   <th style={th}>Hit Rate</th>
+                <th style={th}>Pts/Pickup</th>
                   <th style={th}>Start Pts</th>
                   <th style={th}>Best Pickup</th>
                 </tr>
@@ -217,6 +235,7 @@ export default function WaiversPage() {
                     <td style={td}>{m.adds}</td>
                     <td style={td}>{m.hits}</td>
                     <td style={td}>{m.adds ? Math.round((m.hits / m.adds) * 100) : 0}%</td>
+                                        <td style={td}>{m.adds ? (m.points / m.adds).toFixed(1) : "0.0"}</td>
                     <td style={{ ...td, color: "#22c55e", fontWeight: 700 }}>{Math.round(m.points)}</td>
                     <td style={td}>
                       {m.best ? (
