@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState} from "react";
 import Link from "next/link";
 import NavBar from "../Components/NavBar";
 
