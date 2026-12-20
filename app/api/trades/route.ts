@@ -72,7 +72,7 @@ export async function GET(req: NextRequest) {
   // Weekly rosters
   const players = new Map<number, { name: string; position: string }>();
   const owner = new Map<string, number>(); // `${week}-${playerId}` -> teamId
-  const weekly = new Map<string, { points: number; started: boolean }>(); // `${week}-${teamId}-${playerId}`
+    const weekly = new Map<string, { points: number; started: boolean; played: boolean }>();
   const weekLoaded = new Set<number>();
 
   rosterWeeks.forEach((data, i) => {
@@ -90,6 +90,7 @@ export async function GET(req: NextRequest) {
         weekly.set(`${week}-${t.id}-${e.playerId}`, {
           points: stat?.appliedTotal ?? e.playerPoolEntry?.appliedStatTotal ?? 0,
           started: e.lineupSlotId !== BENCH && e.lineupSlotId !== IR,
+          played: stat?.appliedTotal !== undefined,
         });
       }
     }
@@ -145,7 +146,7 @@ export async function GET(req: NextRequest) {
       for (let x = w + 1; x <= 18; x++) {
         const wk = weekly.get(`${x}-${toTeam}-${playerId}`);
         if (!wk) continue;
-        if (wk.started) {
+                if (wk.started && wk.played) {
           startedPoints += wk.points;
           startedWeeks++;
         }
