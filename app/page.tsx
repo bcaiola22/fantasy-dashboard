@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import NavBar from "./Components/NavBar";
 import ThisWeekInHistory from "./Components/ThisWeekInHistory";
+import PlayoffBracket from "./Components/PlayoffBracket";
 
 type Team = {
   id: number;
@@ -172,6 +173,7 @@ export default function Home() {
             </div>
           </>
         )}
+        <PlayoffBracket />
                 <ThisWeekInHistory />
       </main>
     </>
