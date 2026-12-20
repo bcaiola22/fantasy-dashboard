@@ -30,7 +30,7 @@ export default function NavBar() {
 
       <Link href="/waivers">🧲 Waiver Wire Heroes</Link>
 
-      <Link href="/managers">👤 Manager Profiles</Link>
+      <Link href="/manager">👤 Manager Profiles</Link>
 
     </nav>
   );
