@@ -254,6 +254,29 @@ export default function PlayoffBracket() {
                       const homeP = hp ?? (ap !== null ? 1 - ap : null);
                       if (homeP === null || ap === null) return null;
                       const homeFav = homeP >= ap;
+                                            let ou: { line: number; over: string; under: string } | null = null;
+                      const hProj = g.home.projected;
+                      const aProj = g.away.projected;
+                      if (hProj !== null && aProj !== null) {
+                        const total = hProj + aProj;
+                        let line = Math.round(total * 2) / 2;
+                        if (Number.isInteger(line)) line += total >= line ? 0.5 : -0.5;
+
+                        const edge = hProj - aProj;
+                        let sigma = 25;
+                        if (Math.abs(edge) > 0.5 && homeP > 0.01 && homeP < 0.99) {
+                          const z = invCdf(homeP);
+                          if (Math.abs(z) > 0.02 && Math.sign(z) === Math.sign(edge)) {
+                            sigma = Math.min(60, Math.max(10, edge / z));
+                          }
+                        }
+                        const overP = 1 - normCdf((line - total) / sigma);
+                        ou = {
+                          line,
+                          over: toOdds(Math.min(0.97, overP + 0.0238)),
+                          under: toOdds(Math.min(0.97, 1 - overP + 0.0238)),
+                        };
+                      }
                       return (
                         <div style={{ padding: "8px 10px 10px", borderTop: "1px solid #1e293b" }}>
                           <div
@@ -274,8 +297,28 @@ export default function PlayoffBracket() {
                             </span>
                             <span style={{ color: "#f97316", fontWeight: 700 }}>
                               {g.away.team} {Math.round(ap * 100)}%{!homeFav && " ⭐"}
-                            </span>
+                                                        </span>
                           </div>
+                          {ou && (
+                            <div
+                              style={{
+                                display: "flex",
+                                justifyContent: "center",
+                                gap: 10,
+                                marginTop: 8,
+                                fontSize: 12,
+                                color: "#e2e8f0",
+                              }}
+                            >
+                              <span style={{ color: "#94a3b8" }}>🎯 Total {ou.line.toFixed(1)}</span>
+                              <span style={{ background: "#334155", borderRadius: 4, padding: "1px 6px", fontWeight: 700 }}>
+                                O {ou.line.toFixed(1)} <span style={{ color: "#94a3b8", fontWeight: 400 }}>({ou.over})</span>
+                              </span>
+                              <span style={{ background: "#334155", borderRadius: 4, padding: "1px 6px", fontWeight: 700 }}>
+                                U {ou.line.toFixed(1)} <span style={{ color: "#94a3b8", fontWeight: 400 }}>({ou.under})</span>
+                              </span>
+                            </div>
+                          )}
                         </div>
                       );
                     })()}
