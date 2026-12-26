@@ -2,7 +2,22 @@
 
 import { useEffect, useState } from "react";
 
-type Slot = { teamId: number; team: string; manager: string; seed: number | null; points: number } | null;
+type Slot = {
+  teamId: number;
+  team: string;
+  manager: string;
+  seed: number | null;
+  points: number;
+  projected: number | null;
+  winProbability: number | null;
+} | null;
+
+// Win chance (0–1) → American betting odds
+function toOdds(p: number) {
+  const x = Math.min(0.99, Math.max(0.01, p));
+  if (x >= 0.5) return `-${Math.round((100 * x) / (1 - x))}`;
+  return `+${Math.round((100 * (1 - x)) / x)}`;
+}
 type Game = {
   id: number;
   home: Slot;
@@ -167,7 +182,48 @@ export default function PlayoffBracket() {
                     <TeamRow s={g.home} game={g} side="home" />
                     <div style={{ borderTop: "1px solid #1e293b", margin: "0 10px" }} />
                     <TeamRow s={g.away} game={g} side="away" />
-                    {/* Projections and win odds go here later */}
+                                        {g.status !== "final" && g.home && g.away && (() => {
+                      const hp = g.home.winProbability;
+                      const ap = g.away.winProbability ?? (hp !== null ? 1 - hp : null);
+                      const homeP = hp ?? (ap !== null ? 1 - ap : null);
+                      return (
+                        <div style={{ padding: "8px 10px 10px", borderTop: "1px solid #1e293b" }}>
+                          {g.home.projected !== null && g.away.projected !== null && (
+                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#94a3b8" }}>
+                              <span>📈 Proj {g.home.projected.toFixed(1)}</span>
+                              <span>Proj {g.away.projected.toFixed(1)}</span>
+                            </div>
+                          )}
+                          {homeP !== null && ap !== null && (
+                            <>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  height: 10,
+                                  borderRadius: 5,
+                                  overflow: "hidden",
+                                  margin: "6px 0",
+                                  background: "#334155",
+                                }}
+                              >
+                                <div style={{ width: `${homeP * 100}%`, background: "#3b82f6" }} />
+                                <div style={{ width: `${ap * 100}%`, background: "#f97316" }} />
+                              </div>
+                              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                                <span>
+                                  <b style={{ color: "#3b82f6" }}>{Math.round(homeP * 100)}%</b>{" "}
+                                  <span style={{ color: "#94a3b8" }}>🎲 {toOdds(homeP)}</span>
+                                </span>
+                                <span>
+                                  <span style={{ color: "#94a3b8" }}>{toOdds(ap)} 🎲</span>{" "}
+                                  <b style={{ color: "#f97316" }}>{Math.round(ap * 100)}%</b>
+                                </span>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 ))
             )}

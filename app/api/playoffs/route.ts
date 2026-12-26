@@ -6,6 +6,8 @@ type Slot = {
   manager: string;
   seed: number | null;
   points: number;
+  projected: number | null;
+  winProbability: number | null;
 } | null;
 
 export async function GET(req: NextRequest) {
@@ -74,7 +76,10 @@ export async function GET(req: NextRequest) {
       team: t?.team ?? `Team ${side.teamId}`,
       manager: t?.manager ?? `Team ${side.teamId}`,
       seed: t?.seed ?? null,
-      points: Math.round(points * 100) / 100,
+            points: Math.round(points * 100) / 100,
+      projected:
+        side.totalProjectedPointsLive ?? side.totalProjectedPoints ?? null,
+      winProbability: typeof side.winProbability === "number" ? side.winProbability : null,
     };
   };
 
