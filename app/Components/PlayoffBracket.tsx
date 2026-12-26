@@ -75,6 +75,11 @@ export default function PlayoffBracket() {
     const lost = game.winnerId !== null && !won;
     const other = side === "home" ? game.away : game.home;
     const leading = game.status === "live" && other && s.points > other.points;
+        const myP =
+      s.winProbability ??
+      (other?.winProbability != null ? 1 - other.winProbability : null);
+    const dot = side === "home" ? "#3b82f6" : "#f97316";
+    const showOdds = game.status !== "final";
     return (
       <div
         style={{
@@ -90,7 +95,19 @@ export default function PlayoffBracket() {
         <div>
           <span style={{ color: "#94a3b8", fontSize: 12, marginRight: 6 }}>#{s.seed ?? "–"}</span>
           <b>{s.team}</b>
-          <div style={{ fontSize: 12, color: "#94a3b8" }}>{s.manager}</div>
+                    <div style={{ fontSize: 12, color: "#94a3b8" }}>{s.manager}</div>
+          {showOdds && (s.projected !== null || myP !== null) && (
+            <div style={{ fontSize: 12, marginTop: 2, display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 4, background: dot, display: "inline-block" }} />
+              {s.projected !== null && <span style={{ color: "#cbd5e1" }}>📈 Proj {s.projected.toFixed(1)}</span>}
+              {myP !== null && (
+                <>
+                  <b style={{ color: dot }}>{Math.round(myP * 100)}%</b>
+                  <span style={{ color: "#94a3b8" }}>🎲 {toOdds(myP)}</span>
+                </>
+              )}
+            </div>
+          )}
         </div>
         <div
           style={{
@@ -182,45 +199,34 @@ export default function PlayoffBracket() {
                     <TeamRow s={g.home} game={g} side="home" />
                     <div style={{ borderTop: "1px solid #1e293b", margin: "0 10px" }} />
                     <TeamRow s={g.away} game={g} side="away" />
-                                        {g.status !== "final" && g.home && g.away && (() => {
+                                                            {g.status !== "final" && g.home && g.away && (() => {
                       const hp = g.home.winProbability;
                       const ap = g.away.winProbability ?? (hp !== null ? 1 - hp : null);
                       const homeP = hp ?? (ap !== null ? 1 - ap : null);
+                      if (homeP === null || ap === null) return null;
+                      const homeFav = homeP >= ap;
                       return (
                         <div style={{ padding: "8px 10px 10px", borderTop: "1px solid #1e293b" }}>
-                          {g.home.projected !== null && g.away.projected !== null && (
-                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#94a3b8" }}>
-                              <span>📈 Proj {g.home.projected.toFixed(1)}</span>
-                              <span>Proj {g.away.projected.toFixed(1)}</span>
-                            </div>
-                          )}
-                          {homeP !== null && ap !== null && (
-                            <>
-                              <div
-                                style={{
-                                  display: "flex",
-                                  height: 10,
-                                  borderRadius: 5,
-                                  overflow: "hidden",
-                                  margin: "6px 0",
-                                  background: "#334155",
-                                }}
-                              >
-                                <div style={{ width: `${homeP * 100}%`, background: "#3b82f6" }} />
-                                <div style={{ width: `${ap * 100}%`, background: "#f97316" }} />
-                              </div>
-                              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-                                <span>
-                                  <b style={{ color: "#3b82f6" }}>{Math.round(homeP * 100)}%</b>{" "}
-                                  <span style={{ color: "#94a3b8" }}>🎲 {toOdds(homeP)}</span>
-                                </span>
-                                <span>
-                                  <span style={{ color: "#94a3b8" }}>{toOdds(ap)} 🎲</span>{" "}
-                                  <b style={{ color: "#f97316" }}>{Math.round(ap * 100)}%</b>
-                                </span>
-                              </div>
-                            </>
-                          )}
+                          <div
+                            style={{
+                              display: "flex",
+                              height: 10,
+                              borderRadius: 5,
+                              overflow: "hidden",
+                              background: "#334155",
+                            }}
+                          >
+                            <div style={{ width: `${homeP * 100}%`, background: "#3b82f6" }} />
+                            <div style={{ width: `${ap * 100}%`, background: "#f97316" }} />
+                          </div>
+                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginTop: 4 }}>
+                            <span style={{ color: "#3b82f6", fontWeight: 700 }}>
+                              {homeFav && "⭐ "}{g.home.team} {Math.round(homeP * 100)}%
+                            </span>
+                            <span style={{ color: "#f97316", fontWeight: 700 }}>
+                              {g.away.team} {Math.round(ap * 100)}%{!homeFav && " ⭐"}
+                            </span>
+                          </div>
                         </div>
                       );
                     })()}
