@@ -15,6 +15,7 @@ const LINKS = [
   { href: "/waivers", label: "🧲 Waiver Wire Heroes" },
     { href: "/trades", label: "🔄 Trades" },
   { href: "/manager", label: "👤 Manager Profiles" },
+    { href: "/gamblers", label: "🎰 Gamblers Anonymous" },
 ];
 
 export default function NavBar() {

@@ -1,0 +1,374 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import NavBar from "../Components/NavBar";
+import { decimalOdds, fmtLine } from "../lib/odds";
+
+type SideM = { team: string; manager: string; points: number; ml: string | null; spread: number | null; spreadOdds: string | null };
+type Market = { gameId: number; status: string; home: SideM; away: SideM; total: { line: number; over: string; under: string } | null };
+type Leg = { gameId: number; type: string; pick: string; odds: string; label: string; matchup?: string; result?: string | null };
+type Bet = { id: string; user: string; name: string; legs: Leg[]; stake: number; payout: number; status: string; placedAt: number };
+type Row = { slug: string; name: string; balance: number; won: number; lost: number; atRisk: number; biggestHit: number };
+type Data = { markets: Market[]; managers: string[]; leaderboard: Row[]; myBets: Bet[]; recent: Bet[]; error?: string };
+type Me = { slug: string; name: string; pin: string };
+
+const card: React.CSSProperties = { background: "#1e293b", border: "1px solid #334155", borderRadius: 12, padding: 16, marginTop: 12 };
+const h2: React.CSSProperties = { fontSize: 22, fontWeight: 700, margin: "24px 0 0" };
+const input: React.CSSProperties = { background: "#0f172a", color: "white", border: "1px solid #334155", borderRadius: 8, padding: "8px 10px" };
+const goBtn: React.CSSProperties = { background: "#eab308", color: "#0f172a", fontWeight: 800, border: "none", borderRadius: 8, padding: "8px 16px", cursor: "pointer" };
+const smallBtn: React.CSSProperties = { background: "#334155", color: "white", border: "none", borderRadius: 6, padding: "4px 10px", cursor: "pointer" };
+const td: React.CSSProperties = { padding: "8px 6px" };
+
+function decToAmerican(d: number) {
+  if (d <= 1) return "—";
+  return d >= 2 ? `+${Math.round((d - 1) * 100)}` : `-${Math.round(100 / (d - 1))}`;
+}
+
+function BetCard({ b, showName }: { b: Bet; showName?: boolean }) {
+  const color = b.status === "won" ? "#22c55e" : b.status === "lost" ? "#ef4444" : b.status === "push" ? "#94a3b8" : "#eab308";
+  const icon = (r?: string | null) => (r === "win" ? "✅" : r === "loss" ? "❌" : r === "push" ? "➖" : "⏳");
+  return (
+    <div style={{ ...card, borderColor: color }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+        <span>
+          {showName && <b>{b.name} · </b>}
+          {b.legs.length > 1 ? `🔗 ${b.legs.length}-leg parlay` : "Straight bet"}
+        </span>
+        <b style={{ color, textTransform: "uppercase" }}>{b.status}</b>
+      </div>
+      {b.legs.map((l, i) => (
+        <div key={i} style={{ fontSize: 13, marginTop: 4 }}>
+          {icon(l.result)} {l.label} <span style={{ color: "#94a3b8" }}>({l.odds})</span>
+        </div>
+      ))}
+      <div style={{ fontSize: 13, color: "#94a3b8", marginTop: 6 }}>
+        Bet {b.stake.toLocaleString()} → {b.status === "lost" ? "0" : b.payout.toLocaleString()} PJP Bucks
+      </div>
+    </div>
+  );
+}
+
+export default function GamblersPage() {
+  const [data, setData] = useState<Data | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
+  const [name, setName] = useState("");
+  const [pin, setPin] = useState("");
+  const [slip, setSlip] = useState<Leg[]>([]);
+  const [stake, setStake] = useState("50");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = () => {
+    const saved = localStorage.getItem("pjp-me");
+    const s = saved ? (JSON.parse(saved) as Me).slug : "";
+    return fetch(`/api/bets${s ? `?user=${s}` : ""}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setData(d))
+      .catch(() => setData({ error: "x" } as Data));
+  };
+
+  useEffect(() => {
+    const saved = localStorage.getItem("pjp-me");
+    if (saved) setMe(JSON.parse(saved));
+    load();
+    const t = setInterval(load, 60000);
+    return () => clearInterval(t);
+  }, []);
+
+  const post = async (body: object) => {
+    const r = await fetch("/api/bets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return r.json();
+  };
+
+  const login = async () => {
+    setBusy(true);
+    setMsg("");
+    const d = await post({ action: "login", name, pin });
+    setBusy(false);
+    if (!d.ok) return setMsg(`❌ ${d.error}`);
+    const m = { slug: d.slug, name: d.name, pin };
+    localStorage.setItem("pjp-me", JSON.stringify(m));
+    setMe(m);
+    setMsg(`✅ Welcome to the book, ${d.name}!`);
+    load();
+  };
+
+  const logout = () => {
+    localStorage.removeItem("pjp-me");
+    setMe(null);
+    setSlip([]);
+    load();
+  };
+
+  const toggle = (leg: Leg) => {
+    setSlip((s) => {
+      const same = s.find((l) => l.gameId === leg.gameId && l.type === leg.type && l.pick === leg.pick);
+      if (same) return s.filter((l) => l !== same);
+      return [...s.filter((l) => l.gameId !== leg.gameId), leg];
+    });
+  };
+
+  const place = async () => {
+    if (!me) return;
+    setBusy(true);
+    setMsg("");
+    const d = await post({
+      action: "bet",
+      name: me.name,
+      pin: me.pin,
+      stake: Number(stake),
+      legs: slip.map(({ gameId, type, pick }) => ({ gameId, type, pick })),
+    });
+    setBusy(false);
+    if (!d.ok) return setMsg(`❌ ${d.error}`);
+    setMsg(`✅ Bet placed! Pays ${d.bet.payout.toLocaleString()} PJP Bucks if it hits`);
+    setSlip([]);
+    load();
+  };
+
+  if (!data)
+    return (
+      <>
+        <NavBar />
+        <main style={{ padding: 24 }}>Loading the sportsbook...</main>
+      </>
+    );
+  if (data.error)
+    return (
+      <>
+        <NavBar />
+        <main style={{ padding: 24 }}>Couldn&apos;t load the sportsbook.</main>
+      </>
+    );
+
+  const myRow = me ? data.leaderboard.find((r) => r.slug === me.slug) : null;
+  const dec = slip.reduce((x, l) => x * decimalOdds(l.odds), 1);
+  const stakeNum = Math.floor(Number(stake)) || 0;
+  const picked = (g: number, t: string, p: string) => slip.some((l) => l.gameId === g && l.type === t && l.pick === p);
+
+  const btn = (m: Market, type: string, pick: string, top: string, odds: string | null, label: string) => {
+    const on = picked(m.gameId, type, pick);
+    const closed = !odds || m.status === "final";
+    return (
+      <button
+        key={type + pick}
+        disabled={closed}
+        onClick={() =>
+          odds && toggle({ gameId: m.gameId, type, pick, odds, label, matchup: `${m.home.team} vs ${m.away.team}` })
+        }
+        style={{
+          flex: 1,
+          minWidth: 80,
+          padding: "6px 4px",
+          borderRadius: 8,
+          border: on ? "2px solid #eab308" : "1px solid #334155",
+          background: on ? "rgba(234,179,8,0.15)" : "#0f172a",
+          color: "white",
+          cursor: closed ? "not-allowed" : "pointer",
+          opacity: closed ? 0.4 : 1,
+        }}
+      >
+        <div style={{ fontSize: 12, color: "#94a3b8" }}>{top}</div>
+        <div style={{ fontWeight: 700 }}>{odds ?? "—"}</div>
+      </button>
+    );
+  };
+
+  return (
+    <>
+      <NavBar />
+      <main style={{ maxWidth: 1100, margin: "0 auto", padding: 16 }}>
+        <h1 style={{ fontSize: 32, fontWeight: 800, margin: "8px 0 0" }}>🎰 Gamblers Anonymous</h1>
+        <p style={{ color: "#94a3b8", marginTop: 4 }}>
+          The PJP BOYS sportsbook. Play money only: everyone starts with 1,000 PJP Bucks. Odds update live every minute.
+        </p>
+
+        <div style={card}>
+          {me ? (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+              <div>
+                Signed in as <b>{me.name}</b> · 💰{" "}
+                <b style={{ color: "#22c55e" }}>{(myRow?.balance ?? 0).toLocaleString()}</b> PJP Bucks
+              </div>
+              <button onClick={logout} style={smallBtn}>Sign out</button>
+            </div>
+          ) : (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <select value={name} onChange={(e) => setName(e.target.value)} style={input}>
+                <option value="">Pick your name...</option>
+                {data.managers.map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
+              <input
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                placeholder="4-digit PIN"
+                inputMode="numeric"
+                type="password"
+                style={{ ...input, width: 120 }}
+              />
+              <button onClick={login} disabled={busy} style={goBtn}>Sign in</button>
+              <span style={{ color: "#94a3b8", fontSize: 12 }}>First time? The PIN you enter becomes yours.</span>
+            </div>
+          )}
+          {msg && <div style={{ marginTop: 8 }}>{msg}</div>}
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+          <div>
+            <h2 style={h2}>📋 This Week&apos;s Lines</h2>
+            {data.markets.length === 0 && <div style={card}>No open matchups right now.</div>}
+            {data.markets.map((m) => (
+              <div key={m.gameId} style={card}>
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: 1,
+                    color: m.status === "live" ? "#ef4444" : m.status === "final" ? "#22c55e" : "#94a3b8",
+                  }}
+                >
+                  {m.status === "live" ? "🔴 LIVE" : m.status === "final" ? "FINAL · CLOSED" : "UPCOMING"}
+                </div>
+                {(["home", "away"] as const).map((side) => {
+                  const s = m[side];
+                  return (
+                    <div key={side} style={{ marginTop: 8 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between" }}>
+                        <b>{s.team}</b>
+                        <span style={{ color: "#94a3b8" }}>{s.points.toFixed(2)}</span>
+                      </div>
+                      <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+                        {btn(m, "ml", side, "Win", s.ml, `${s.team} to win`)}
+                        {btn(
+                          m,
+                          "sp",
+                          side,
+                          s.spread === null ? "Spread" : fmtLine(s.spread),
+                          s.spreadOdds,
+                          `${s.team} ${s.spread === null ? "" : fmtLine(s.spread)}`
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                {m.total && (
+                  <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
+                    {btn(m, "ou", "over", `Over ${m.total.line.toFixed(1)}`, m.total.over, `Over ${m.total.line.toFixed(1)}`)}
+                    {btn(m, "ou", "under", `Under ${m.total.line.toFixed(1)}`, m.total.under, `Under ${m.total.line.toFixed(1)}`)}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <h2 style={h2}>🧾 Bet Slip</h2>
+            <div style={card}>
+              {slip.length === 0 ? (
+                <div style={{ color: "#94a3b8" }}>
+                  Tap any odds to add a pick. Picks from different matchups become a parlay.
+                </div>
+              ) : (
+                <>
+                  {slip.map((l) => (
+                    <div
+                      key={`${l.gameId}${l.type}${l.pick}`}
+                      style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #334155" }}
+                    >
+                      <div>
+                        <b>{l.label}</b>
+                        <div style={{ fontSize: 12, color: "#94a3b8" }}>{l.matchup}</div>
+                      </div>
+                      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                        <b>{l.odds}</b>
+                        <button onClick={() => toggle(l)} style={smallBtn}>✕</button>
+                      </div>
+                    </div>
+                  ))}
+                  <div style={{ marginTop: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <span>
+                      {slip.length > 1 ? `🔗 ${slip.length}-leg parlay` : "Straight bet"} · <b>{decToAmerican(dec)}</b>
+                    </span>
+                    <input
+                      value={stake}
+                      onChange={(e) => setStake(e.target.value.replace(/\D/g, ""))}
+                      inputMode="numeric"
+                      style={{ ...input, width: 90 }}
+                    />
+                  </div>
+                  <div style={{ marginTop: 8, color: "#94a3b8" }}>
+                    Pays: <b style={{ color: "#22c55e" }}>{Math.round(stakeNum * dec).toLocaleString()}</b> PJP Bucks (includes your bet)
+                  </div>
+                  <button
+                    onClick={place}
+                    disabled={!me || busy || stakeNum < 1}
+                    style={{ ...goBtn, width: "100%", marginTop: 10, opacity: !me ? 0.5 : 1 }}
+                  >
+                    {me ? "Place Bet" : "Sign in to bet"}
+                  </button>
+                </>
+              )}
+            </div>
+
+            {me && (
+              <>
+                <h2 style={h2}>🎟️ My Bets</h2>
+                {data.myBets.length === 0 ? (
+                  <div style={card}>No bets yet.</div>
+                ) : (
+                  data.myBets.map((b) => <BetCard key={b.id} b={b} />)
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        <h2 style={h2}>🏆 Leaderboard</h2>
+        <div style={{ ...card, overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr style={{ color: "#94a3b8", textAlign: "left" }}>
+                <th style={td}>#</th>
+                <th style={td}>Manager</th>
+                <th style={td}>Bankroll</th>
+                <th style={td}>W-L</th>
+                <th style={td}>At Risk</th>
+                <th style={td}>Biggest Hit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.leaderboard.map((r, i) => (
+                <tr key={r.slug} style={{ borderTop: "1px solid #334155" }}>
+                  <td style={td}>{i === 0 ? "👑" : i + 1}</td>
+                  <td style={td}>{r.name}</td>
+                  <td style={{ ...td, fontWeight: 700 }}>{r.balance.toLocaleString()}</td>
+                  <td style={td}>{r.won}-{r.lost}</td>
+                  <td style={td}>{r.atRisk.toLocaleString()}</td>
+                  <td style={td}>{r.biggestHit ? r.biggestHit.toLocaleString() : "—"}</td>
+                </tr>
+              ))}
+              {data.leaderboard.length === 0 && (
+                <tr>
+                  <td colSpan={6} style={td}>Nobody has signed up yet. Be the first degenerate!</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <h2 style={h2}>🗣️ Bet Feed</h2>
+        {data.recent.length === 0 ? (
+          <div style={card}>No bets placed yet.</div>
+        ) : (
+          data.recent.map((b) => <BetCard key={b.id} b={b} showName />)
+        )}
+      </main>
+    </>
+  );
+}

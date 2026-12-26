@@ -1,0 +1,242 @@
+import { Redis } from "@upstash/redis";
+import { createHash, randomUUID } from "crypto";
+import { buildMarket, decimalOdds, fmtLine, Market, PGame } from "../../lib/odds";
+
+type Leg = {
+  gameId: number;
+  type: "ml" | "sp" | "ou";
+  pick: "home" | "away" | "over" | "under";
+  line: number | null;
+  odds: string;
+  label: string;
+  matchup: string;
+  result?: "win" | "loss" | "push" | null;
+};
+type Bet = {
+  id: string; user: string; name: string; legs: Leg[];
+  stake: number; payout: number;
+  status: "pending" | "won" | "lost" | "push";
+  placedAt: number; settledAt?: number;
+};
+type User = { name: string; pinHash: string; balance: number; created: number };
+
+const START = 1000;
+const clean = (s: string) => s.replace(/\s+/g, " ").trim();
+const slug = (s: string) =>
+  clean(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const hashPin = (u: string, pin: string) =>
+  createHash("sha256").update(`pjp:${u}:${pin}`).digest("hex");
+const db = () =>
+  new Redis({ url: process.env.KV_REST_API_URL!, token: process.env.KV_REST_API_TOKEN! });
+function parse<T>(v: unknown): T {
+  return (typeof v === "string" ? JSON.parse(v) : v) as T;
+}
+const err = (msg: string, status = 400) => Response.json({ ok: false, error: msg }, { status });
+
+async function loadGames(origin: string) {
+  const res = await fetch(`${origin}/api/playoffs`, { cache: "no-store" });
+  const d = await res.json();
+  if (d.error) throw new Error("playoffs");
+  const games: PGame[] = (d.rounds ?? []).flatMap((r: { games: PGame[] }) => r.games);
+
+  // Every league manager (not just playoff teams) from ESPN
+  const url = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${d.year}/segments/0/leagues/${process.env.ESPN_LEAGUE_ID}?view=mTeam`;
+  const r = await fetch(url, {
+    headers: {
+      Cookie: `espn_s2=${process.env.ESPN_S2}; SWID=${process.env.ESPN_SWID}`,
+      Accept: "application/json",
+    },
+    cache: "no-store",
+  });
+  const league = await r.json();
+  const names: string[] = (league.members ?? [])
+    .map((m: { firstName?: string; lastName?: string }) => clean(`${m.firstName ?? ""} ${m.lastName ?? ""}`))
+    .filter(Boolean);
+  const managers = [...new Set(names)].sort();
+  return { games, managers };
+}
+
+function gradeLeg(l: Leg, g: PGame): "win" | "loss" | "push" {
+  const hp = g.home!.points;
+  const ap = g.away!.points;
+  if (l.type === "ml") {
+    const homeWon = g.winnerId != null ? g.winnerId === g.home!.teamId : hp > ap;
+    if (g.winnerId == null && hp === ap) return "push";
+    return (l.pick === "home") === homeWon ? "win" : "loss";
+  }
+  if (l.type === "sp") {
+    const m = (l.pick === "home" ? hp - ap : ap - hp) + (l.line ?? 0);
+    return m > 0 ? "win" : m < 0 ? "loss" : "push";
+  }
+  const t = hp + ap - (l.line ?? 0);
+  if (t === 0) return "push";
+  return (l.pick === "over") === t > 0 ? "win" : "loss";
+}
+
+async function settle(r: Redis, games: PGame[]) {
+  const all = (await r.hgetall<Record<string, unknown>>("bets")) ?? {};
+  const byId = new Map(games.map((g) => [g.id, g]));
+  for (const v of Object.values(all)) {
+    const b = parse<Bet>(v);
+    if (b.status !== "pending") continue;
+    let done = true;
+    let lost = false;
+    let mult = 1;
+    let anyWin = false;
+    for (const leg of b.legs) {
+      const g = byId.get(leg.gameId);
+      if (!g || g.status !== "final" || !g.home || !g.away) { done = false; continue; }
+      const res = gradeLeg(leg, g);
+      leg.result = res;
+      if (res === "loss") lost = true;
+      else if (res === "win") { mult *= decimalOdds(leg.odds); anyWin = true; }
+    }
+    if (!lost && !done) continue;
+
+    if (lost) { b.status = "lost"; b.payout = 0; }
+    else if (!anyWin) { b.status = "push"; b.payout = b.stake; }
+    else { b.status = "won"; b.payout = Math.round(b.stake * mult); }
+    b.settledAt = Date.now();
+
+    if (b.payout > 0) {
+      const u = parse<User>(await r.get(`user:${b.user}`));
+      if (u) { u.balance += b.payout; await r.set(`user:${b.user}`, u); }
+    }
+    await r.hset("bets", { [b.id]: b });
+  }
+}
+
+function makeLeg(m: Market, type: string, pick: string): Leg | null {
+  const matchup = `${m.home.team} vs ${m.away.team}`;
+  if (type === "ml" && (pick === "home" || pick === "away")) {
+    const s = m[pick];
+    if (!s.ml) return null;
+    return { gameId: m.gameId, type, pick, line: null, odds: s.ml, label: `${s.team} to win`, matchup };
+  }
+  if (type === "sp" && (pick === "home" || pick === "away")) {
+    const s = m[pick];
+    if (s.spread === null || !s.spreadOdds) return null;
+    return { gameId: m.gameId, type, pick, line: s.spread, odds: s.spreadOdds, label: `${s.team} ${fmtLine(s.spread)}`, matchup };
+  }
+  if (type === "ou" && (pick === "over" || pick === "under") && m.total) {
+    return {
+      gameId: m.gameId, type, pick, line: m.total.line, odds: m.total[pick],
+      label: `${pick === "over" ? "Over" : "Under"} ${m.total.line.toFixed(1)}`, matchup,
+    };
+  }
+  return null;
+}
+
+export async function GET(req: Request) {
+  try {
+    const u = new URL(req.url);
+    const me = u.searchParams.get("user");
+    const r = db();
+    const { games, managers } = await loadGames(u.origin);
+    await settle(r, games);
+
+    const markets = games.map(buildMarket).filter((m): m is Market => m !== null);
+    const all = Object.values((await r.hgetall<Record<string, unknown>>("bets")) ?? {}).map((v) => parse<Bet>(v));
+    const slugs = ((await r.smembers("users")) ?? []) as string[];
+
+    const leaderboard = (
+      await Promise.all(
+        slugs.map(async (s) => {
+          const usr = parse<User>(await r.get(`user:${s}`));
+          if (!usr) return null;
+          const mine = all.filter((b) => b.user === s);
+          return {
+            slug: s,
+            name: usr.name,
+            balance: usr.balance,
+            won: mine.filter((b) => b.status === "won").length,
+            lost: mine.filter((b) => b.status === "lost").length,
+            atRisk: mine.filter((b) => b.status === "pending").reduce((x, b) => x + b.stake, 0),
+            biggestHit: Math.max(0, ...mine.filter((b) => b.status === "won").map((b) => b.payout)),
+          };
+        })
+      )
+    )
+      .filter((x) => x !== null)
+      .sort((a, b) => b!.balance + b!.atRisk - (a!.balance + a!.atRisk));
+
+    const sorted = [...all].sort((a, b) => b.placedAt - a.placedAt);
+    return Response.json(
+      {
+        markets,
+        managers,
+        leaderboard,
+        myBets: me ? sorted.filter((b) => b.user === me) : [],
+        recent: sorted.slice(0, 15),
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
+  } catch {
+    return Response.json({ error: "Sportsbook unavailable" }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json().catch(() => null);
+    if (!body) return err("Bad request");
+    const name = clean(String(body.name ?? ""));
+    const pin = String(body.pin ?? "");
+    if (!name || !/^\d{4}$/.test(pin)) return err("Pick your name and a 4-digit PIN");
+
+    const s = slug(name);
+    const r = db();
+    const { games, managers } = await loadGames(new URL(req.url).origin);
+    if (!managers.some((m) => slug(m) === s)) return err("That's not a PJP BOYS manager");
+
+    const existing = await r.get(`user:${s}`);
+    let user: User;
+    if (!existing) {
+      user = { name, pinHash: hashPin(s, pin), balance: START, created: Date.now() };
+      await r.set(`user:${s}`, user);
+      await r.sadd("users", s);
+    } else {
+      user = parse<User>(existing);
+      if (user.pinHash !== hashPin(s, pin)) return err("Wrong PIN", 401);
+    }
+
+    if (body.action === "login") {
+      return Response.json({ ok: true, slug: s, name: user.name, balance: user.balance });
+    }
+
+    if (body.action === "bet") {
+      const stake = Math.floor(Number(body.stake));
+      if (!(stake >= 1)) return err("Bet at least 1 PJP Buck");
+      if (stake > user.balance) return err("Not enough PJP Bucks");
+      const picks: { gameId: number; type: string; pick: string }[] = Array.isArray(body.legs) ? body.legs : [];
+      if (picks.length < 1 || picks.length > 6) return err("1 to 6 picks per bet");
+
+      const used = new Set<number>();
+      const legs: Leg[] = [];
+      for (const p of picks) {
+        const g = games.find((x) => x.id === Number(p.gameId));
+        if (!g || g.status === "final") return err("That matchup is closed");
+        if (used.has(g.id)) return err("Only one pick per matchup in a parlay");
+        used.add(g.id);
+        const m = buildMarket(g);
+        const leg = m ? makeLeg(m, p.type, p.pick) : null;
+        if (!leg) return err("Those odds aren't available right now");
+        legs.push(leg);
+      }
+
+      const dec = legs.reduce((x, l) => x * decimalOdds(l.odds), 1);
+      const bet: Bet = {
+        id: randomUUID(), user: s, name: user.name, legs, stake,
+        payout: Math.round(stake * dec), status: "pending", placedAt: Date.now(),
+      };
+      user.balance -= stake;
+      await r.set(`user:${s}`, user);
+      await r.hset("bets", { [bet.id]: bet });
+      return Response.json({ ok: true, bet, balance: user.balance });
+    }
+
+    return err("Unknown action");
+  } catch {
+    return err("Sportsbook unavailable", 500);
+  }
+}
