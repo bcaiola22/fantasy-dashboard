@@ -97,6 +97,24 @@ export default function PlayoffBracket() {
       (other?.winProbability != null ? 1 - other.winProbability : null);
     const dot = side === "home" ? "#3b82f6" : "#f97316";
     const showOdds = game.status !== "final";
+        let spread: string | null = null;
+    let spreadOdds = "-110";
+    if (s.projected !== null && other && other.projected !== null) {
+      const edge = s.projected - other.projected;
+      let line = Math.round(-edge * 2) / 2;
+      if (Number.isInteger(line) && line !== 0) line += line > 0 ? 0.5 : -0.5;
+      spread = line === 0 ? "PK" : line > 0 ? `+${line.toFixed(1)}` : line.toFixed(1);
+
+      let sigma = 25;
+      if (myP !== null && Math.abs(edge) > 0.5 && myP > 0.01 && myP < 0.99) {
+        const z = invCdf(myP);
+        if (Math.abs(z) > 0.02 && Math.sign(z) === Math.sign(edge)) {
+          sigma = Math.min(60, Math.max(10, edge / z));
+        }
+      }
+      const cover = normCdf((edge + line) / sigma);
+      spreadOdds = toOdds(Math.min(0.97, cover + 0.0238));
+    }
     return (
       <div
         style={{
@@ -121,6 +139,20 @@ export default function PlayoffBracket() {
                 <>
                   <b style={{ color: dot }}>{Math.round(myP * 100)}%</b>
                   <span style={{ color: "#94a3b8" }}>🎲 {toOdds(myP)}</span>
+                                    {spread && (
+                    <span
+                      style={{
+                        color: "#e2e8f0",
+                        background: "#334155",
+                        borderRadius: 4,
+                        padding: "1px 6px",
+                        fontWeight: 700,
+                      }}
+                    >
+                      📏 {spread}{" "}
+                      <span style={{ color: "#94a3b8", fontWeight: 400 }}>({spreadOdds})</span>
+                    </span>
+                  )}
                 </>
               )}
             </div>
