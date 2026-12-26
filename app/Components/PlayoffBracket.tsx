@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { buildMarket } from "../lib/odds";
 
 type Slot = {
   teamId: number;
@@ -97,6 +98,7 @@ export default function PlayoffBracket() {
       (other?.winProbability != null ? 1 - other.winProbability : null);
     const dot = side === "home" ? "#3b82f6" : "#f97316";
     const showOdds = game.status !== "final";
+        const tt = showOdds ? buildMarket(game)?.[side].tt ?? null : null;
         let spread: string | null = null;
     let spreadOdds = "-110";
     if (s.projected !== null && other && other.projected !== null) {
@@ -151,6 +153,11 @@ export default function PlayoffBracket() {
                     >
                       📏 {spread}{" "}
                       <span style={{ color: "#94a3b8", fontWeight: 400 }}>({spreadOdds})</span>
+                    </span>
+                  )}
+                                    {tt && (
+                    <span style={{ color: "#e2e8f0", background: "#334155", borderRadius: 4, padding: "1px 6px", fontWeight: 700 }}>
+                      🎯 O/U {tt.line.toFixed(1)}
                     </span>
                   )}
                 </>
@@ -310,7 +317,7 @@ export default function PlayoffBracket() {
                                 color: "#e2e8f0",
                               }}
                             >
-                              <span style={{ color: "#94a3b8" }}>🎯 Total {ou.line.toFixed(1)}</span>
+                              <span style={{ color: "#94a3b8" }}>🎯 Game Total {ou.line.toFixed(1)}</span>
                               <span style={{ background: "#334155", borderRadius: 4, padding: "1px 6px", fontWeight: 700 }}>
                                 O {ou.line.toFixed(1)} <span style={{ color: "#94a3b8", fontWeight: 400 }}>({ou.over})</span>
                               </span>

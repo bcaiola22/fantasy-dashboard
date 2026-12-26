@@ -4,8 +4,8 @@ import { buildMarket, decimalOdds, fmtLine, Market, PGame } from "../../lib/odds
 
 type Leg = {
   gameId: number;
-  type: "ml" | "sp" | "ou";
-  pick: "home" | "away" | "over" | "under";
+  type: "ml" | "sp" | "ou" | "tt";
+  pick: string;
   line: number | null;
   odds: string;
   label: string;
@@ -68,6 +68,12 @@ function gradeLeg(l: Leg, g: PGame): "win" | "loss" | "push" {
     const m = (l.pick === "home" ? hp - ap : ap - hp) + (l.line ?? 0);
     return m > 0 ? "win" : m < 0 ? "loss" : "push";
   }
+    if (l.type === "tt") {
+    const [side, ou] = l.pick.split("-");
+    const d = (side === "home" ? hp : ap) - (l.line ?? 0);
+    if (d === 0) return "push";
+    return (ou === "over") === d > 0 ? "win" : "loss";
+  }
   const t = hp + ap - (l.line ?? 0);
   if (t === 0) return "push";
   return (l.pick === "over") === t > 0 ? "win" : "loss";
@@ -113,6 +119,17 @@ function makeLeg(m: Market, type: string, pick: string): Leg | null {
     if (!s.ml) return null;
     return { gameId: m.gameId, type, pick, line: null, odds: s.ml, label: `${s.team} to win`, matchup };
   }
+  if (type === "tt") {
+    const [side, ou] = pick.split("-");
+    if ((side === "home" || side === "away") && (ou === "over" || ou === "under")) {
+      const s = m[side];
+      if (!s.tt) return null;
+      return {
+        gameId: m.gameId, type, pick, line: s.tt.line, odds: s.tt[ou],
+        label: `${s.team} ${ou === "over" ? "Over" : "Under"} ${s.tt.line.toFixed(1)}`, matchup,
+      };
+    }
+  }
   if (type === "sp" && (pick === "home" || pick === "away")) {
     const s = m[pick];
     if (s.spread === null || !s.spreadOdds) return null;
@@ -131,6 +148,7 @@ export async function GET(req: Request) {
   try {
     const u = new URL(req.url);
     const me = u.searchParams.get("user");
+    const isAdmin = !!process.env.ADMIN_KEY && u.searchParams.get("admin") === process.env.ADMIN_KEY;
     const r = db();
     const { games, managers } = await loadGames(u.origin);
     await settle(r, games);
@@ -168,6 +186,7 @@ export async function GET(req: Request) {
         leaderboard,
         myBets: me ? sorted.filter((b) => b.user === me) : [],
         recent: sorted.slice(0, 15),
+                allBets: isAdmin ? sorted : null,
       },
       { headers: { "Cache-Control": "private, no-store" } }
     );
@@ -211,13 +230,17 @@ export async function POST(req: Request) {
       const picks: { gameId: number; type: string; pick: string }[] = Array.isArray(body.legs) ? body.legs : [];
       if (picks.length < 1 || picks.length > 6) return err("1 to 6 picks per bet");
 
-      const used = new Set<number>();
+      const used = new Set<string>();
       const legs: Leg[] = [];
       for (const p of picks) {
         const g = games.find((x) => x.id === Number(p.gameId));
         if (!g || g.status === "final") return err("That matchup is closed");
-        if (used.has(g.id)) return err("Only one pick per matchup in a parlay");
-        used.add(g.id);
+                const key =
+          p.type === "tt" ? `${g.id}-tt-${String(p.pick).split("-")[0]}`
+          : p.type === "ml" || p.type === "sp" ? `${g.id}-side`
+          : `${g.id}-${p.type}`;
+        if (used.has(key)) return err("Those two picks can't go together (same bet, or Win + Spread in the same game)");
+        used.add(key);
         const m = buildMarket(g);
         const leg = m ? makeLeg(m, p.type, p.pick) : null;
         if (!leg) return err("Those odds aren't available right now");

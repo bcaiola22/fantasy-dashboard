@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import NavBar from "../Components/NavBar";
 import { decimalOdds, fmtLine } from "../lib/odds";
 
-type SideM = { team: string; manager: string; points: number; ml: string | null; spread: number | null; spreadOdds: string | null };
+type SideM = { team: string; manager: string; points: number; ml: string | null; spread: number | null; spreadOdds: string | null; tt: { line: number; over: string; under: string } | null };
+type Data = { markets: Market[]; managers: string[]; leaderboard: Row[]; myBets: Bet[]; recent: Bet[]; allBets?: Bet[] | null; error?: string };
 type Market = { gameId: number; status: string; home: SideM; away: SideM; total: { line: number; over: string; under: string } | null };
 type Leg = { gameId: number; type: string; pick: string; odds: string; label: string; matchup?: string; result?: string | null };
 type Bet = { id: string; user: string; name: string; legs: Leg[]; stake: number; payout: number; status: string; placedAt: number };
 type Row = { slug: string; name: string; balance: number; won: number; lost: number; atRisk: number; biggestHit: number };
-type Data = { markets: Market[]; managers: string[]; leaderboard: Row[]; myBets: Bet[]; recent: Bet[]; error?: string };
+
 type Me = { slug: string; name: string; pin: string };
 
 const card: React.CSSProperties = { background: "#1e293b", border: "1px solid #334155", borderRadius: 12, padding: 16, marginTop: 12 };
@@ -61,7 +62,11 @@ export default function GamblersPage() {
   const load = () => {
     const saved = localStorage.getItem("pjp-me");
     const s = saved ? (JSON.parse(saved) as Me).slug : "";
-    return fetch(`/api/bets${s ? `?user=${s}` : ""}`, { cache: "no-store" })
+    const admin = new URLSearchParams(window.location.search).get("admin") ?? "";
+    const q = new URLSearchParams();
+    if (s) q.set("user", s);
+    if (admin) q.set("admin", admin);
+    return fetch(`/api/bets?${q.toString()}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setData(d))
       .catch(() => setData({ error: "x" } as Data));
@@ -104,11 +109,16 @@ export default function GamblersPage() {
     load();
   };
 
+  const mkey = (l: Leg) =>
+    l.type === "tt" ? `${l.gameId}-tt-${l.pick.split("-")[0]}`
+    : l.type === "ml" || l.type === "sp" ? `${l.gameId}-side`
+    : `${l.gameId}-${l.type}`;
+
   const toggle = (leg: Leg) => {
     setSlip((s) => {
       const same = s.find((l) => l.gameId === leg.gameId && l.type === leg.type && l.pick === leg.pick);
       if (same) return s.filter((l) => l !== same);
-      return [...s.filter((l) => l.gameId !== leg.gameId), leg];
+      return [...s.filter((l) => mkey(l) !== mkey(leg)), leg];
     });
   };
 
@@ -253,14 +263,20 @@ export default function GamblersPage() {
                           s.spreadOdds,
                           `${s.team} ${s.spread === null ? "" : fmtLine(s.spread)}`
                         )}
-                      </div>
+                                    </div>
+                      {s.tt && (
+                        <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+                          {btn(m, "tt", `${side}-over`, `Team Over ${s.tt.line.toFixed(1)}`, s.tt.over, `${s.team} Over ${s.tt.line.toFixed(1)}`)}
+                          {btn(m, "tt", `${side}-under`, `Team Under ${s.tt.line.toFixed(1)}`, s.tt.under, `${s.team} Under ${s.tt.line.toFixed(1)}`)}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
                 {m.total && (
                   <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
-                    {btn(m, "ou", "over", `Over ${m.total.line.toFixed(1)}`, m.total.over, `Over ${m.total.line.toFixed(1)}`)}
-                    {btn(m, "ou", "under", `Under ${m.total.line.toFixed(1)}`, m.total.under, `Under ${m.total.line.toFixed(1)}`)}
+                    {btn(m, "ou", "over", `Game Total Over ${m.total.line.toFixed(1)}`, m.total.over, `Game Total Over ${m.total.line.toFixed(1)}`)}
+                    {btn(m, "ou", "under", `Game Total Under ${m.total.line.toFixed(1)}`, m.total.under, `Game Total Under ${m.total.line.toFixed(1)}`)}
                   </div>
                 )}
               </div>
@@ -361,7 +377,12 @@ export default function GamblersPage() {
             </tbody>
           </table>
         </div>
-
+        {data.allBets && (
+          <>
+            <h2 style={h2}>🕵️ All Bets (Admin) · {data.allBets.length}</h2>
+            {data.allBets.map((b) => <BetCard key={b.id} b={b} showName />)}
+          </>
+        )}
         <h2 style={h2}>🗣️ Bet Feed</h2>
         {data.recent.length === 0 ? (
           <div style={card}>No bets placed yet.</div>

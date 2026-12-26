@@ -22,7 +22,6 @@ export function invCdf(p: number) {
   return (lo + hi) / 2;
 }
 
-// "+150" → 2.5, "-120" → 1.833
 export function decimalOdds(american: string) {
   const o = Number(american);
   return o < 0 ? 1 + 100 / Math.abs(o) : 1 + o / 100;
@@ -51,6 +50,8 @@ export type PGame = {
   winnerId: number | null;
 };
 
+export type OU = { line: number; over: string; under: string };
+
 export type MarketSide = {
   team: string;
   manager: string;
@@ -58,6 +59,7 @@ export type MarketSide = {
   ml: string | null;
   spread: number | null;
   spreadOdds: string | null;
+  tt: OU | null; // this team's own point total
 };
 
 export type Market = {
@@ -65,8 +67,14 @@ export type Market = {
   status: string;
   home: MarketSide;
   away: MarketSide;
-  total: { line: number; over: string; under: string } | null;
+  total: OU | null; // both teams combined
 };
+
+function hookLine(x: number) {
+  let l = Math.round(x * 2) / 2;
+  if (Number.isInteger(l)) l += x >= l ? 0.5 : -0.5;
+  return l;
+}
 
 export function buildMarket(g: PGame): Market | null {
   if (g.bye || !g.home || !g.away) return null;
@@ -75,11 +83,18 @@ export function buildMarket(g: PGame): Market | null {
   const homeP =
     h.winProbability ?? (a.winProbability != null ? 1 - a.winProbability : null);
   const vig = (p: number) => toOdds(Math.min(0.97, p + 0.0238));
+  const ouAt = (proj: number, sd: number): OU => {
+    const line = hookLine(proj);
+    const overP = 1 - normCdf((line - proj) / sd);
+    return { line, over: vig(overP), under: vig(1 - overP) };
+  };
 
   let hs: number | null = null;
   let hso: string | null = null;
   let aso: string | null = null;
-  let total: Market["total"] = null;
+  let total: OU | null = null;
+  let htt: OU | null = null;
+  let att: OU | null = null;
 
   if (h.projected != null && a.projected != null) {
     const edge = h.projected - a.projected;
@@ -97,11 +112,10 @@ export function buildMarket(g: PGame): Market | null {
     hso = vig(cover);
     aso = vig(1 - cover);
 
-    const t = h.projected + a.projected;
-    let tl = Math.round(t * 2) / 2;
-    if (Number.isInteger(tl)) tl += t >= tl ? 0.5 : -0.5;
-    const overP = 1 - normCdf((tl - t) / sigma);
-    total = { line: tl, over: vig(overP), under: vig(1 - overP) };
+    total = ouAt(h.projected + a.projected, sigma);
+    const teamSd = sigma / Math.SQRT2; // one team swings less than the gap between two
+    htt = ouAt(h.projected, teamSd);
+    att = ouAt(a.projected, teamSd);
   }
 
   return {
@@ -110,12 +124,12 @@ export function buildMarket(g: PGame): Market | null {
     home: {
       team: h.team, manager: h.manager, points: h.points,
       ml: homeP != null ? toOdds(homeP) : null,
-      spread: hs, spreadOdds: hso,
+      spread: hs, spreadOdds: hso, tt: htt,
     },
     away: {
       team: a.team, manager: a.manager, points: a.points,
       ml: homeP != null ? toOdds(1 - homeP) : null,
-      spread: hs === null ? null : -hs, spreadOdds: aso,
+      spread: hs === null ? null : -hs, spreadOdds: aso, tt: att,
     },
     total,
   };
