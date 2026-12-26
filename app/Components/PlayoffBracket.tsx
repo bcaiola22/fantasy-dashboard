@@ -18,6 +18,23 @@ function toOdds(p: number) {
   if (x >= 0.5) return `-${Math.round((100 * x) / (1 - x))}`;
   return `+${Math.round((100 * (1 - x)) / x)}`;
 }
+// Bell-curve chance a value lands below z
+function normCdf(z: number) {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = 0.3989423 * Math.exp((-z * z) / 2);
+  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return z > 0 ? 1 - p : p;
+}
+
+// Reverse of normCdf (finds z for a given chance)
+function invCdf(p: number) {
+  let lo = -5, hi = 5;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (normCdf(mid) < p) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
 type Game = {
   id: number;
   home: Slot;
@@ -75,7 +92,7 @@ export default function PlayoffBracket() {
     const lost = game.winnerId !== null && !won;
     const other = side === "home" ? game.away : game.home;
     const leading = game.status === "live" && other && s.points > other.points;
-        const myP =
+    const myP =
       s.winProbability ??
       (other?.winProbability != null ? 1 - other.winProbability : null);
     const dot = side === "home" ? "#3b82f6" : "#f97316";
