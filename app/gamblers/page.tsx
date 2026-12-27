@@ -11,7 +11,7 @@ type Market = { gameId: number; status: string; home: SideM; away: SideM; total:
 type Leg = { gameId: number; type: string; pick: string; odds: string; label: string; matchup?: string; result?: string | null };
 type Bet = { id: string; user: string; name: string; legs: Leg[]; stake: number; payout: number; status: string; placedAt: number };
 type Row = { slug: string; name: string; balance: number; won: number; lost: number; atRisk: number; biggestHit: number };
-type Prop = { gameId: number; side: "home" | "away"; playerId: number; name: string; pos: string; proj: number; actual: number; line: number; over: string; under: string; locked: boolean };
+type Prop = { gameId: number; side: "home" | "away"; playerId: number; name: string; pos: string; market: string; label: string; proj: number; actual: number; line: number; over: string; under: string | null; locked: boolean };
 type Me = { slug: string; name: string; pin: string };
 
 const card: React.CSSProperties = { background: "#1e293b", border: "1px solid #334155", borderRadius: 12, padding: 16, marginTop: 12 };
@@ -111,7 +111,7 @@ export default function GamblersPage() {
   };
 
   const mkey = (l: Leg) =>
-        l.type === "pp" ? `${l.gameId}-pp-${l.pick.split("-")[0]}`
+      l.type === "pp" ? `${l.gameId}-pp-${l.pick.split(":").slice(0, 2).join(":")}`
     : l.type === "tt" ? `${l.gameId}-tt-${l.pick.split("-")[0]}`
     : l.type === "ml" || l.type === "sp" ? `${l.gameId}-side`
     : `${l.gameId}-${l.type}`;
@@ -299,47 +299,63 @@ export default function GamblersPage() {
                     </div>
                   </div>
                 )}
-                                {(() => {
+                  {(() => {
                   const list = (data.props ?? []).filter((p) => p.gameId === m.gameId);
                   if (list.length === 0) return null;
                   const open = !!openProps[m.gameId];
+                  const openCount = new Set(list.filter((p) => !p.locked).map((p) => p.playerId)).size;
                   return (
                     <div style={{ marginTop: 14, paddingTop: 10, borderTop: "1px dashed #475569" }}>
                       <button
                         onClick={() => setOpenProps((o) => ({ ...o, [m.gameId]: !open }))}
                         style={{ ...smallBtn, width: "100%", textAlign: "left", fontWeight: 700, padding: "8px 10px" }}
                       >
-                        {open ? "▾" : "▸"} 🏈 PLAYER PROPS · {list.filter((p) => !p.locked).length} open
+                        {open ? "▾" : "▸"} 🏈 PLAYER PROPS · {openCount} players open
                       </button>
                       {open &&
-                        (["home", "away"] as const).map((side) => (
-                          <div key={side} style={{ marginTop: 10 }}>
-                            <div style={{ fontSize: 12, color: "#eab308", fontWeight: 700, letterSpacing: 1 }}>
-                              {m[side].team.toUpperCase()}
+                        (["home", "away"] as const).map((side) => {
+                          const ids = [...new Set(list.filter((p) => p.side === side).map((p) => p.playerId))];
+                          const fp = (id: number) => list.find((p) => p.playerId === id && p.market === "fpts")?.proj ?? 0;
+                          ids.sort((a, b) => fp(b) - fp(a));
+                          return (
+                            <div key={side} style={{ marginTop: 10 }}>
+                              <div style={{ fontSize: 12, color: "#eab308", fontWeight: 700, letterSpacing: 1 }}>
+                                {m[side].team.toUpperCase()}
+                              </div>
+                              {ids.map((id) => {
+                                const rows = list.filter((p) => p.playerId === id);
+                                const first = rows[0];
+                                return (
+                                  <div key={id} style={{ marginTop: 8, padding: 8, background: "#0b1220", borderRadius: 8 }}>
+                                    <div style={{ fontSize: 13, marginBottom: 4 }}>
+                                      <b>{first.name}</b> <span style={{ color: "#94a3b8" }}>{first.pos}</span>
+                                      {first.locked && " 🔒"}
+                                    </div>
+                                    {rows.map((p) => (
+                                      <div key={p.market} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
+                                        <div style={{ width: 110, fontSize: 12, color: "#94a3b8" }}>
+                                          {p.label}
+                                          <div style={{ fontSize: 11 }}>
+                                            Proj {p.proj < 5 ? p.proj.toFixed(2) : p.proj.toFixed(1)}
+                                            {p.locked ? ` · Now ${p.actual.toFixed(1)}` : ""}
+                                          </div>
+                                        </div>
+                                        {p.under === null ? (
+                                          btn(m, "pp", `${p.playerId}:${p.market}:over`, "Yes", p.locked ? null : p.over, `${p.name} Anytime TD`)
+                                        ) : (
+                                          <>
+                                            {btn(m, "pp", `${p.playerId}:${p.market}:over`, `O ${p.line.toFixed(1)}`, p.locked ? null : p.over, `${p.name} Over ${p.line.toFixed(1)} ${p.label}`)}
+                                            {btn(m, "pp", `${p.playerId}:${p.market}:under`, `U ${p.line.toFixed(1)}`, p.locked ? null : p.under, `${p.name} Under ${p.line.toFixed(1)} ${p.label}`)}
+                                          </>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                );
+                              })}
                             </div>
-                            {list
-                              .filter((p) => p.side === side)
-                              .sort((a, b) => b.proj - a.proj)
-                              .map((p) => (
-                                <div key={p.playerId} style={{ marginTop: 6 }}>
-                                  <div style={{ fontSize: 13, display: "flex", justifyContent: "space-between" }}>
-                                    <span>
-                                      <b>{p.name}</b> <span style={{ color: "#94a3b8" }}>{p.pos}</span>
-                                      {p.locked && " 🔒"}
-                                    </span>
-                                    <span style={{ color: "#94a3b8" }}>
-                                      Proj {p.proj.toFixed(1)}
-                                      {p.locked ? ` · Now ${p.actual.toFixed(1)}` : ""}
-                                    </span>
-                                  </div>
-                                  <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-                                    {btn(m, "pp", `${p.playerId}-over`, `Over ${p.line.toFixed(1)}`, p.locked ? null : p.over, `${p.name} Over ${p.line.toFixed(1)} pts`)}
-                                    {btn(m, "pp", `${p.playerId}-under`, `Under ${p.line.toFixed(1)}`, p.locked ? null : p.under, `${p.name} Under ${p.line.toFixed(1)} pts`)}
-                                  </div>
-                                </div>
-                              ))}
-                          </div>
-                        ))}
+                          );
+                        })}
                     </div>
                   );
                 })()}

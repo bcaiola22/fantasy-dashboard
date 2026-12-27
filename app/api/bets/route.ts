@@ -102,11 +102,14 @@ async function settle(r: Redis, games: PGame[], year: number) {
       if (!g || g.status !== "final" || !g.home || !g.away) { done = false; continue; }
       let res: "win" | "loss" | "push";
       if (leg.type === "pp") {
-        const pr = (await propsFor(leg.period ?? 0)).find((x) => x.playerId === leg.playerId);
+                const [pid, mk, ou] = leg.pick.split(":");
+        const pr = (await propsFor(leg.period ?? 0)).find(
+          (x) => x.playerId === Number(pid) && x.market === (mk ?? "fpts")
+        );
         if (!pr) res = "push";
         else {
           const d = pr.actual - (leg.line ?? 0);
-          res = d === 0 ? "push" : leg.pick.endsWith("over") === d > 0 ? "win" : "loss";
+          res = d === 0 ? "push" : (ou === "over") === d > 0 ? "win" : "loss";
         }
       } else {
         res = gradeLeg(leg, g);
@@ -261,7 +264,7 @@ export async function POST(req: Request) {
         if (!g || g.status === "final") return err("That matchup is closed");
         const pick = String(p.pick);
         const key =
-          p.type === "pp" ? `${g.id}-pp-${pick.split("-")[0]}`
+                  p.type === "pp" ? `${g.id}-pp-${pick.split(":").slice(0, 2).join(":")}`
           : p.type === "tt" ? `${g.id}-tt-${pick.split("-")[0]}`
           : p.type === "ml" || p.type === "sp" ? `${g.id}-side`
           : `${g.id}-${p.type}`;
@@ -271,13 +274,17 @@ export async function POST(req: Request) {
         let leg: Leg | null = null;
         if (p.type === "pp") {
           if (!props) props = await loadProps(year, period).catch(() => [] as Prop[]);
-          const [pid, ou] = pick.split("-");
-          const pr = props.find((x) => x.playerId === Number(pid) && x.gameId === g.id);
+                  const [pid, mk, ou] = pick.split(":");
+          const pr = props.find((x) => x.playerId === Number(pid) && x.market === mk && x.gameId === g.id);
           if (pr && pr.locked) return err(`${pr.name} is locked (his game has started)`);
-          if (pr && (ou === "over" || ou === "under")) {
+          const odds = pr ? (ou === "over" ? pr.over : pr.under) : null;
+          if (pr && odds && (ou === "over" || ou === "under")) {
             leg = {
-              gameId: g.id, type: "pp", pick, line: pr.line, odds: pr[ou],
-              label: `${pr.name} ${ou === "over" ? "Over" : "Under"} ${pr.line.toFixed(1)} pts`,
+              gameId: g.id, type: "pp", pick, line: pr.line, odds,
+              label:
+                pr.market === "td"
+                  ? `${pr.name} Anytime TD`
+                  : `${pr.name} ${ou === "over" ? "Over" : "Under"} ${pr.line.toFixed(1)} ${pr.label}`,
               matchup: `${g.home?.team} vs ${g.away?.team}`,
               playerId: pr.playerId, period,
             };
