@@ -1,15 +1,18 @@
 import { Redis } from "@upstash/redis";
 import { createHash, randomUUID } from "crypto";
 import { buildMarket, decimalOdds, fmtLine, Market, PGame } from "../../lib/odds";
+import { loadProps, Prop } from "../../lib/props";
 
 type Leg = {
   gameId: number;
-  type: "ml" | "sp" | "ou" | "tt";
+  type: "ml" | "sp" | "ou" | "tt" | "pp";
   pick: string;
   line: number | null;
   odds: string;
   label: string;
   matchup: string;
+  playerId?: number;
+  period?: number;
   result?: "win" | "loss" | "push" | null;
 };
 type Bet = {
@@ -39,7 +42,6 @@ async function loadGames(origin: string) {
   if (d.error) throw new Error("playoffs");
   const games: PGame[] = (d.rounds ?? []).flatMap((r: { games: PGame[] }) => r.games);
 
-  // Every league manager (not just playoff teams) from ESPN
   const url = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${d.year}/segments/0/leagues/${process.env.ESPN_LEAGUE_ID}?view=mTeam`;
   const r = await fetch(url, {
     headers: {
@@ -53,7 +55,7 @@ async function loadGames(origin: string) {
     .map((m: { firstName?: string; lastName?: string }) => clean(`${m.firstName ?? ""} ${m.lastName ?? ""}`))
     .filter(Boolean);
   const managers = [...new Set(names)].sort();
-  return { games, managers };
+  return { games, managers, year: Number(d.year), period: Number(d.currentPeriod) };
 }
 
 function gradeLeg(l: Leg, g: PGame): "win" | "loss" | "push" {
@@ -68,7 +70,7 @@ function gradeLeg(l: Leg, g: PGame): "win" | "loss" | "push" {
     const m = (l.pick === "home" ? hp - ap : ap - hp) + (l.line ?? 0);
     return m > 0 ? "win" : m < 0 ? "loss" : "push";
   }
-    if (l.type === "tt") {
+  if (l.type === "tt") {
     const [side, ou] = l.pick.split("-");
     const d = (side === "home" ? hp : ap) - (l.line ?? 0);
     if (d === 0) return "push";
@@ -79,9 +81,15 @@ function gradeLeg(l: Leg, g: PGame): "win" | "loss" | "push" {
   return (l.pick === "over") === t > 0 ? "win" : "loss";
 }
 
-async function settle(r: Redis, games: PGame[]) {
+async function settle(r: Redis, games: PGame[], year: number) {
   const all = (await r.hgetall<Record<string, unknown>>("bets")) ?? {};
   const byId = new Map(games.map((g) => [g.id, g]));
+  const propCache = new Map<number, Prop[]>();
+  const propsFor = async (p: number) => {
+    if (!propCache.has(p)) propCache.set(p, await loadProps(year, p, true).catch(() => []));
+    return propCache.get(p)!;
+  };
+
   for (const v of Object.values(all)) {
     const b = parse<Bet>(v);
     if (b.status !== "pending") continue;
@@ -92,7 +100,17 @@ async function settle(r: Redis, games: PGame[]) {
     for (const leg of b.legs) {
       const g = byId.get(leg.gameId);
       if (!g || g.status !== "final" || !g.home || !g.away) { done = false; continue; }
-      const res = gradeLeg(leg, g);
+      let res: "win" | "loss" | "push";
+      if (leg.type === "pp") {
+        const pr = (await propsFor(leg.period ?? 0)).find((x) => x.playerId === leg.playerId);
+        if (!pr) res = "push";
+        else {
+          const d = pr.actual - (leg.line ?? 0);
+          res = d === 0 ? "push" : leg.pick.endsWith("over") === d > 0 ? "win" : "loss";
+        }
+      } else {
+        res = gradeLeg(leg, g);
+      }
       leg.result = res;
       if (res === "loss") lost = true;
       else if (res === "win") { mult *= decimalOdds(leg.odds); anyWin = true; }
@@ -119,17 +137,6 @@ function makeLeg(m: Market, type: string, pick: string): Leg | null {
     if (!s.ml) return null;
     return { gameId: m.gameId, type, pick, line: null, odds: s.ml, label: `${s.team} to win`, matchup };
   }
-  if (type === "tt") {
-    const [side, ou] = pick.split("-");
-    if ((side === "home" || side === "away") && (ou === "over" || ou === "under")) {
-      const s = m[side];
-      if (!s.tt) return null;
-      return {
-        gameId: m.gameId, type, pick, line: s.tt.line, odds: s.tt[ou],
-        label: `${s.team} ${ou === "over" ? "Over" : "Under"} ${s.tt.line.toFixed(1)}`, matchup,
-      };
-    }
-  }
   if (type === "sp" && (pick === "home" || pick === "away")) {
     const s = m[pick];
     if (s.spread === null || !s.spreadOdds) return null;
@@ -138,8 +145,19 @@ function makeLeg(m: Market, type: string, pick: string): Leg | null {
   if (type === "ou" && (pick === "over" || pick === "under") && m.total) {
     return {
       gameId: m.gameId, type, pick, line: m.total.line, odds: m.total[pick],
-      label: `${pick === "over" ? "Over" : "Under"} ${m.total.line.toFixed(1)}`, matchup,
+      label: `Game Total ${pick === "over" ? "Over" : "Under"} ${m.total.line.toFixed(1)}`, matchup,
     };
+  }
+  if (type === "tt") {
+    const [side, ou] = pick.split("-");
+    if ((side === "home" || side === "away") && (ou === "over" || ou === "under")) {
+      const t = m[side].tt;
+      if (!t) return null;
+      return {
+        gameId: m.gameId, type: "tt", pick, line: t.line, odds: t[ou],
+        label: `${m[side].team} ${ou === "over" ? "Over" : "Under"} ${t.line.toFixed(1)}`, matchup,
+      };
+    }
   }
   return null;
 }
@@ -150,10 +168,13 @@ export async function GET(req: Request) {
     const me = u.searchParams.get("user");
     const isAdmin = !!process.env.ADMIN_KEY && u.searchParams.get("admin") === process.env.ADMIN_KEY;
     const r = db();
-    const { games, managers } = await loadGames(u.origin);
-    await settle(r, games);
+    const { games, managers, year, period } = await loadGames(u.origin);
+    await settle(r, games, year);
 
     const markets = games.map(buildMarket).filter((m): m is Market => m !== null);
+    const openIds = new Set(games.filter((g) => !g.bye && g.status !== "final").map((g) => g.id));
+    const props = (await loadProps(year, period).catch(() => [] as Prop[])).filter((p) => openIds.has(p.gameId));
+
     const all = Object.values((await r.hgetall<Record<string, unknown>>("bets")) ?? {}).map((v) => parse<Bet>(v));
     const slugs = ((await r.smembers("users")) ?? []) as string[];
 
@@ -182,11 +203,12 @@ export async function GET(req: Request) {
     return Response.json(
       {
         markets,
+        props,
         managers,
         leaderboard,
         myBets: me ? sorted.filter((b) => b.user === me) : [],
         recent: sorted.slice(0, 15),
-                allBets: isAdmin ? sorted : null,
+        allBets: isAdmin ? sorted : null,
       },
       { headers: { "Cache-Control": "private, no-store" } }
     );
@@ -205,7 +227,7 @@ export async function POST(req: Request) {
 
     const s = slug(name);
     const r = db();
-    const { games, managers } = await loadGames(new URL(req.url).origin);
+    const { games, managers, year, period } = await loadGames(new URL(req.url).origin);
     if (!managers.some((m) => slug(m) === s)) return err("That's not a PJP BOYS manager");
 
     const existing = await r.get(`user:${s}`);
@@ -228,21 +250,42 @@ export async function POST(req: Request) {
       if (!(stake >= 1)) return err("Bet at least 1 PJP Buck");
       if (stake > user.balance) return err("Not enough PJP Bucks");
       const picks: { gameId: number; type: string; pick: string }[] = Array.isArray(body.legs) ? body.legs : [];
-      if (picks.length < 1 || picks.length > 6) return err("1 to 6 picks per bet");
+      if (picks.length < 1 || picks.length > 8) return err("1 to 8 picks per bet");
 
       const used = new Set<string>();
       const legs: Leg[] = [];
+      let props: Prop[] | null = null;
+
       for (const p of picks) {
         const g = games.find((x) => x.id === Number(p.gameId));
         if (!g || g.status === "final") return err("That matchup is closed");
-                const key =
-          p.type === "tt" ? `${g.id}-tt-${String(p.pick).split("-")[0]}`
+        const pick = String(p.pick);
+        const key =
+          p.type === "pp" ? `${g.id}-pp-${pick.split("-")[0]}`
+          : p.type === "tt" ? `${g.id}-tt-${pick.split("-")[0]}`
           : p.type === "ml" || p.type === "sp" ? `${g.id}-side`
           : `${g.id}-${p.type}`;
         if (used.has(key)) return err("Those two picks can't go together (same bet, or Win + Spread in the same game)");
         used.add(key);
-        const m = buildMarket(g);
-        const leg = m ? makeLeg(m, p.type, p.pick) : null;
+
+        let leg: Leg | null = null;
+        if (p.type === "pp") {
+          if (!props) props = await loadProps(year, period).catch(() => [] as Prop[]);
+          const [pid, ou] = pick.split("-");
+          const pr = props.find((x) => x.playerId === Number(pid) && x.gameId === g.id);
+          if (pr && pr.locked) return err(`${pr.name} is locked (his game has started)`);
+          if (pr && (ou === "over" || ou === "under")) {
+            leg = {
+              gameId: g.id, type: "pp", pick, line: pr.line, odds: pr[ou],
+              label: `${pr.name} ${ou === "over" ? "Over" : "Under"} ${pr.line.toFixed(1)} pts`,
+              matchup: `${g.home?.team} vs ${g.away?.team}`,
+              playerId: pr.playerId, period,
+            };
+          }
+        } else {
+          const m = buildMarket(g);
+          leg = m ? makeLeg(m, p.type, pick) : null;
+        }
         if (!leg) return err("Those odds aren't available right now");
         legs.push(leg);
       }
