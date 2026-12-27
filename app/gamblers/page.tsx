@@ -273,10 +273,28 @@ export default function GamblersPage() {
                     </div>
                   );
                 })}
-                {m.total && (
-                  <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
-                    {btn(m, "ou", "over", `Game Total Over ${m.total.line.toFixed(1)}`, m.total.over, `Game Total Over ${m.total.line.toFixed(1)}`)}
-                    {btn(m, "ou", "under", `Game Total Under ${m.total.line.toFixed(1)}`, m.total.under, `Game Total Under ${m.total.line.toFixed(1)}`)}
+                                {m.total && (
+                  <div style={{ marginTop: 14, paddingTop: 10, borderTop: "1px dashed #475569" }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        letterSpacing: 1,
+                        color: "#eab308",
+                        marginBottom: 6,
+                      }}
+                    >
+                      <span>🎯 GAME TOTAL · BOTH TEAMS</span>
+                      <span style={{ color: "#94a3b8", fontWeight: 400, letterSpacing: 0 }}>
+                        Now {(m.home.points + m.away.points).toFixed(2)}
+                      </span>
+                    </div>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      {btn(m, "ou", "over", `Over ${m.total.line.toFixed(1)}`, m.total.over, `Game Total Over ${m.total.line.toFixed(1)}`)}
+                      {btn(m, "ou", "under", `Under ${m.total.line.toFixed(1)}`, m.total.under, `Game Total Under ${m.total.line.toFixed(1)}`)}
+                    </div>
                   </div>
                 )}
               </div>
