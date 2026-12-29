@@ -6,13 +6,14 @@ import { decimalOdds, fmtLine } from "../lib/odds";
 
 
 type SideM = { team: string; manager: string; points: number; ml: string | null; spread: number | null; spreadOdds: string | null; tt: { line: number; over: string; under: string } | null };
-type Data = { markets: Market[]; props?: Prop[]; managers: string[]; leaderboard: Row[]; myBets: Bet[]; recent: Bet[]; allBets?: Bet[] | null; error?: string };
+type Data = { markets: Market[]; props?: Prop[]; futures?: Fut[]; year?: number; managers: string[]; leaderboard: Row[]; myBets: Bet[]; recent: Bet[]; allBets?: Bet[] | null; error?: string };
 type Market = { gameId: number; status: string; home: SideM; away: SideM; total: { line: number; over: string; under: string } | null };
 type Leg = { gameId: number; type: string; pick: string; odds: string; label: string; matchup?: string; result?: string | null };
 type Bet = { id: string; user: string; name: string; legs: Leg[]; stake: number; payout: number; status: string; placedAt: number };
 type Row = { slug: string; name: string; balance: number; won: number; lost: number; atRisk: number; biggestHit: number };
 type Prop = { gameId: number; side: "home" | "away"; playerId: number; name: string; pos: string; market: string; label: string; proj: number; actual: number; line: number; over: string; under: string | null; locked: boolean };
 type Me = { slug: string; name: string; pin: string };
+type Fut = { teamId: number; team: string; manager: string; prob: number; odds: string };
 
 const card: React.CSSProperties = { background: "#1e293b", border: "1px solid #334155", borderRadius: 12, padding: 16, marginTop: 12 };
 const h2: React.CSSProperties = { fontSize: 22, fontWeight: 700, margin: "24px 0 0" };
@@ -111,6 +112,7 @@ export default function GamblersPage() {
   };
 
   const mkey = (l: Leg) =>
+        l.type === "fut" ? "fut" :
       l.type === "pp" ? `${l.gameId}-pp-${l.pick.split(":").slice(0, 2).join(":")}`
     : l.type === "tt" ? `${l.gameId}-tt-${l.pick.split("-")[0]}`
     : l.type === "ml" || l.type === "sp" ? `${l.gameId}-side`
@@ -233,6 +235,53 @@ export default function GamblersPage() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
           <div>
+                        <h2 style={h2}>🏆 {data.year ?? ""} Title Futures</h2>
+            <div style={card}>
+              {(data.futures ?? []).length === 0 ? (
+                <div style={{ color: "#94a3b8" }}>Futures open at the semifinals and close when a champion is crowned.</div>
+              ) : (
+                (data.futures ?? []).map((f) => {
+                  const on = slip.some((l) => l.type === "fut" && l.pick === String(f.teamId));
+                  return (
+                    <div
+                      key={f.teamId}
+                      style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 8 }}
+                    >
+                      <div>
+                        <b>{f.team}</b>
+                        <div style={{ fontSize: 12, color: "#94a3b8" }}>
+                          {f.manager} · {Math.round(f.prob * 100)}% title chance
+                        </div>
+                      </div>
+                      <button
+                        onClick={() =>
+                          toggle({
+                            gameId: 0,
+                            type: "fut",
+                            pick: String(f.teamId),
+                            odds: f.odds,
+                            label: `${f.team} to win the title`,
+                            matchup: "🏆 Futures",
+                          })
+                        }
+                        style={{
+                          minWidth: 90,
+                          padding: "6px 10px",
+                          borderRadius: 8,
+                          border: on ? "2px solid #eab308" : "1px solid #334155",
+                          background: on ? "rgba(234,179,8,0.15)" : "#0f172a",
+                          color: "white",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {f.odds}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
             <h2 style={h2}>📋 This Week&apos;s Lines</h2>
             {data.markets.length === 0 && <div style={card}>No open matchups right now.</div>}
             {data.markets.map((m) => (
