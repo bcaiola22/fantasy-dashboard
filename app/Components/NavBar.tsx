@@ -8,14 +8,14 @@ const LINKS = [
   { href: "/Standings", label: "🏆 Standings" },
   { href: "/PowerRankings", label: "📈 Power Rankings" },
   { href: "/Teams", label: "👥 Teams" },
-  { href: "/Compare", label: "⚔️ Player Comparison" },
+  { href: "/Compare", label: "⚔️ Compare" },
   { href: "/Records", label: "🏆 League Records" },
   { href: "/record-book", label: "📖 Record Book" },
   { href: "/draft-history", label: "📋 Draft History" },
-  { href: "/waivers", label: "🧲 Waiver Wire Heroes" },
+  { href: "/waivers", label: "🧲 Waivers" },
     { href: "/trades", label: "🔄 Trades" },
-  { href: "/manager", label: "👤 Manager Profiles" },
-    { href: "/gamblers", label: "🎰 Gamblers Anonymous" },
+  { href: "/manager", label: "👤 Managers" },
+    { href: "/gamblers", label: "🎰 Sportsbook" },
 ];
 
 export default function NavBar() {
