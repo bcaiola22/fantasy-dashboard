@@ -14,6 +14,7 @@ type Leg = {
   playerId?: number;
   period?: number;
   result?: "win" | "loss" | "push" | null;
+    live?: { now: string; state: "ahead" | "behind" | "won" | "lost" } | null;
 };
 type Bet = {
   id: string; user: string; name: string; legs: Leg[];
@@ -148,7 +149,46 @@ function gradeLeg(l: Leg, g: PGame): "win" | "loss" | "push" {
   if (t === 0) return "push";
   return (l.pick === "over") === t > 0 ? "win" : "loss";
 }
+// Stats that can only go up, so an Over can be won early
+const MONO = new Set(["passTd", "int", "td", "rec"]);
 
+function propClinch(leg: Leg, pr: Prop | undefined): "win" | "loss" | null {
+  if (!pr || !MONO.has(pr.market)) return null;
+  const ou = leg.pick.split(":")[2];
+  if (pr.actual > (leg.line ?? 0)) return ou === "over" ? "win" : "loss";
+  return null;
+}
+
+function liveOf(leg: Leg, g: PGame | undefined, pr: Prop | undefined, fx: FutState): Leg["live"] {
+  if (leg.type === "fut") {
+    const tid = Number(leg.pick);
+    return fx.losers.has(tid) ? { now: "Eliminated", state: "lost" } : { now: "Still alive", state: "ahead" };
+  }
+  if (leg.type === "pp") {
+    if (!pr) return null;
+    const line = leg.line ?? 0;
+    const now = `${pr.actual.toFixed(pr.market === "fpts" ? 1 : 0)} / ${line.toFixed(1)}`;
+    const c = propClinch(leg, pr);
+    if (c) return { now, state: c === "win" ? "won" : "lost" };
+    const over = leg.pick.split(":")[2] === "over";
+    return { now, state: (over ? pr.actual > line : pr.actual < line) ? "ahead" : "behind" };
+  }
+  if (!g || !g.home || !g.away || g.status === "upcoming") return null;
+  const hp = g.home.points;
+  const ap = g.away.points;
+  const line = leg.line ?? 0;
+  if (leg.type === "ml" || leg.type === "sp") {
+    const margin = (leg.pick === "home" ? hp - ap : ap - hp) + (leg.type === "sp" ? line : 0);
+    return { now: `${margin >= 0 ? "+" : ""}${margin.toFixed(1)}`, state: margin > 0 ? "ahead" : "behind" };
+  }
+  if (leg.type === "tt") {
+    const [side, ou] = leg.pick.split("-");
+    const pts = side === "home" ? hp : ap;
+    return { now: `${pts.toFixed(1)} / ${line.toFixed(1)}`, state: (ou === "over" ? pts > line : pts < line) ? "ahead" : "behind" };
+  }
+  const t = hp + ap;
+  return { now: `${t.toFixed(1)} / ${line.toFixed(1)}`, state: (leg.pick === "over" ? t > line : t < line) ? "ahead" : "behind" };
+}
 async function settle(r: Redis, games: PGame[], year: number, fx: FutState) {
   const all = (await r.hgetall<Record<string, unknown>>("bets")) ?? {};
   const byId = new Map(games.map((g) => [g.id, g]));
@@ -174,7 +214,20 @@ async function settle(r: Redis, games: PGame[], year: number, fx: FutState) {
         else if (fx.championId != null) res = tid === fx.championId ? "win" : "loss";
         if (!res) { done = false; continue; }
       } else {
-        const g = byId.get(leg.gameId);
+                const g = byId.get(leg.gameId);
+        if (leg.type === "pp" && g && g.status !== "final") {
+          const [pid, mk] = leg.pick.split(":");
+          const pr = (await propsFor(leg.period ?? 0)).find(
+            (x) => x.playerId === Number(pid) && x.market === (mk ?? "fpts")
+          );
+          const c = propClinch(leg, pr);
+          if (c) {
+            leg.result = c;
+            if (c === "loss") lost = true;
+            else { mult *= decimalOdds(leg.odds); anyWin = true; }
+            continue;
+          }
+        }
         if (!g || g.status !== "final" || !g.home || !g.away) { done = false; continue; }
         if (leg.type === "pp") {
           const [pid, mk, ou] = leg.pick.split(":");
@@ -281,6 +334,21 @@ export async function GET(req: Request) {
       .sort((a, b) => b!.balance + b!.atRisk - (a!.balance + a!.atRisk));
 
     const sorted = [...all].sort((a, b) => b.placedAt - a.placedAt);
+        const byId = new Map(games.map((g) => [g.id, g]));
+    const liveProps = new Map<number, Prop[]>();
+    for (const b of sorted) {
+      if (b.status !== "pending") continue;
+      for (const l of b.legs) {
+        let pr: Prop | undefined;
+        if (l.type === "pp") {
+          const per = l.period ?? period;
+          if (!liveProps.has(per)) liveProps.set(per, await loadProps(year, per, true).catch(() => [] as Prop[]));
+          const [pid, mk] = l.pick.split(":");
+          pr = liveProps.get(per)!.find((x) => x.playerId === Number(pid) && x.market === (mk ?? "fpts"));
+        }
+        l.live = liveOf(l, byId.get(l.gameId), pr, fx);
+      }
+    }
     return Response.json(
       {
         year,

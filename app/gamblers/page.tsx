@@ -8,7 +8,7 @@ import { decimalOdds, fmtLine } from "../lib/odds";
 type SideM = { team: string; manager: string; points: number; ml: string | null; spread: number | null; spreadOdds: string | null; tt: { line: number; over: string; under: string } | null };
 type Data = { markets: Market[]; props?: Prop[]; futures?: Fut[]; year?: number; managers: string[]; leaderboard: Row[]; myBets: Bet[]; recent: Bet[]; allBets?: Bet[] | null; error?: string };
 type Market = { gameId: number; status: string; home: SideM; away: SideM; total: { line: number; over: string; under: string } | null };
-type Leg = { gameId: number; type: string; pick: string; odds: string; label: string; matchup?: string; result?: string | null };
+type Leg = { gameId: number; type: string; pick: string; odds: string; label: string; matchup?: string; result?: string | null; live?: { now: string; state: string } | null };
 type Bet = { id: string; user: string; name: string; legs: Leg[]; stake: number; payout: number; status: string; placedAt: number };
 type Row = { slug: string; name: string; balance: number; won: number; lost: number; atRisk: number; biggestHit: number };
 type Prop = { gameId: number; side: "home" | "away"; playerId: number; name: string; pos: string; market: string; label: string; proj: number; actual: number; line: number; over: string; under: string | null; locked: boolean };
@@ -29,19 +29,32 @@ function decToAmerican(d: number) {
 
 function BetCard({ b, showName }: { b: Bet; showName?: boolean }) {
   const color = b.status === "won" ? "#22c55e" : b.status === "lost" ? "#ef4444" : b.status === "push" ? "#94a3b8" : "#eab308";
-  const icon = (r?: string | null) => (r === "win" ? "✅" : r === "loss" ? "❌" : r === "push" ? "➖" : "⏳");
+    const icon = (l: Leg) => {
+    if (l.result) return l.result === "win" ? "✅" : l.result === "loss" ? "❌" : "➖";
+    const s = l.live?.state;
+    return s === "won" ? "✅" : s === "lost" ? "❌" : s === "ahead" ? "🟢" : s === "behind" ? "🔴" : "⏳";
+  };
+  const liveColor = (s?: string) =>
+    s === "won" || s === "ahead" ? "#22c55e" : s === "lost" || s === "behind" ? "#ef4444" : "#94a3b8";
+  const hits = b.legs.filter((l) => l.result === "win" || l.live?.state === "won").length;
   return (
     <div style={{ ...card, borderColor: color }}>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
         <span>
           {showName && <b>{b.name} · </b>}
-          {b.legs.length > 1 ? `🔗 ${b.legs.length}-leg parlay` : "Straight bet"}
+                    {b.legs.length > 1 ? `🔗 ${b.legs.length}-leg parlay` : "Straight bet"}
+          {b.status === "pending" && b.legs.length > 1 && (
+            <span style={{ color: "#22c55e", marginLeft: 6 }}>· {hits}/{b.legs.length} hit</span>
+          )}
         </span>
         <b style={{ color, textTransform: "uppercase" }}>{b.status}</b>
       </div>
       {b.legs.map((l, i) => (
         <div key={i} style={{ fontSize: 13, marginTop: 4 }}>
-          {icon(l.result)} {l.label} <span style={{ color: "#94a3b8" }}>({l.odds})</span>
+          {icon(l)} {l.label} <span style={{ color: "#94a3b8" }}>({l.odds})</span>
+          {!l.result && l.live && (
+            <span style={{ color: liveColor(l.live.state), fontWeight: 700 }}> · {l.live.now}</span>
+          )}
         </div>
       ))}
       <div style={{ fontSize: 13, color: "#94a3b8", marginTop: 6 }}>
