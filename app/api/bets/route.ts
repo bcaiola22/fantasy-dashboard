@@ -153,9 +153,16 @@ function gradeLeg(l: Leg, g: PGame): "win" | "loss" | "push" {
 const MONO = new Set(["passTd", "int", "td", "rec"]);
 
 function propClinch(leg: Leg, pr: Prop | undefined): "win" | "loss" | null {
-  if (!pr || !MONO.has(pr.market)) return null;
+  if (!pr) return null;
   const ou = leg.pick.split(":")[2];
-  if (pr.actual > (leg.line ?? 0)) return ou === "over" ? "win" : "loss";
+  const line = leg.line ?? 0;
+  // Player's NFL game is over: grade it for real
+  if (pr.done) {
+    if (pr.actual === line) return null;
+    return (pr.actual > line) === (ou === "over") ? "win" : "loss";
+  }
+  // Still playing: stats that only go up can be won early
+  if (MONO.has(pr.market) && pr.actual > line) return ou === "over" ? "win" : "loss";
   return null;
 }
 

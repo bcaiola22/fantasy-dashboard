@@ -14,6 +14,7 @@ export type Prop = {
   over: string;
   under: string | null; // null = "Yes only" bet (Anytime TD)
   locked: boolean;
+    done: boolean; // player's NFL game is over
 };
 
 const POS: Record<number, string> = { 1: "QB", 2: "RB", 3: "WR", 4: "TE", 5: "K", 16: "D/ST" };
@@ -28,7 +29,7 @@ type Entry = {
   lineupSlotId: number;
   playerPoolEntry?: {
     lineupLocked?: boolean;
-    player?: { id: number; fullName: string; defaultPositionId: number; stats?: Stat[] };
+    player?: { id: number; fullName: string; defaultPositionId: number; proTeamId?: number; stats?: Stat[] };
   };
 };
 type SideRaw = { teamId: number; rosterForCurrentScoringPeriod?: { entries?: Entry[] } };
@@ -79,7 +80,26 @@ function valueOf(s: Stat | undefined, mk: MarketDef) {
   if (!mk.ids) return s.appliedTotal ?? 0;
   return mk.ids.reduce((x, id) => x + (s.stats?.[id] ?? 0), 0);
 }
-
+// NFL teams whose game that week is over (from ESPN's public NFL scoreboard)
+async function finishedTeams(year: number, week: number): Promise<Set<number>> {
+  try {
+    const r = await fetch(
+      `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=${year}&seasontype=2&week=${week}`,
+      { cache: "no-store" }
+    );
+    if (!r.ok) return new Set();
+    const d = await r.json();
+    const done = new Set<number>();
+    for (const ev of d.events ?? []) {
+      const comp = ev.competitions?.[0];
+      if (comp?.status?.type?.state !== "post") continue;
+      for (const c of comp.competitors ?? []) done.add(Number(c.team?.id));
+    }
+    return done;
+  } catch {
+    return new Set();
+  }
+}
 export async function loadProps(year: number, period: number, includeBench = false): Promise<Prop[]> {
   const url = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${year}/segments/0/leagues/${process.env.ESPN_LEAGUE_ID}?view=mMatchupScore&view=mScoreboard&scoringPeriodId=${period}`;
   const r = await fetch(url, {
@@ -90,7 +110,8 @@ export async function loadProps(year: number, period: number, includeBench = fal
     cache: "no-store",
   });
   if (!r.ok) return [];
-  const d = await r.json();
+    const d = await r.json();
+  const finished = await finishedTeams(year, period);
   const out: Prop[] = [];
 
   for (const m of (d.schedule ?? []) as MatchRaw[]) {
@@ -143,7 +164,8 @@ export async function loadProps(year: number, period: number, includeBench = fal
             line,
             over,
             under,
-            locked,
+                        locked,
+            done: finished.has(p.proTeamId ?? -1),
           });
         }
       }
