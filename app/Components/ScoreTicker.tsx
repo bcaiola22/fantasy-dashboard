@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 
 const BASE = [
   "Welcome to PJP BOYS Fantasy Football!",
-  "🏆 The 2026 playoffs are here!  Good luck to Criag and Sean",
-  "🎰 Gamblers Anonymous is open · place your bets!",
-  "⚖️ Got a rule idea? Propose it on the Rules page",
-  "Eric is unfortunately the league's loser this year... stay tuned to hear the punishment idea!",
+  "🏆 The 2026 Championship game is underway!  Good luck to Craig Hill and Sean Williamson!",
+  "🎰 Make sure to place your bets in the Sportsbook!",
+  "⚖️ Got a rule idea for next year? Propose it on the Rules page",
+  "Eric Reed is unfortunately the league's loser this year... stay tuned to hear the punishment idea!",
 ];
 
 type Side = { team: string; points: number } | null;
@@ -29,11 +29,6 @@ export default function ScoreTicker() {
           }
         }
       } catch {}
-      try {
-        const b = await (await fetch("/api/bets", { cache: "no-store" })).json();
-        const top = b.leaderboard?.[0];
-        if (top) extra.push(`💰 Sportsbook leader: ${top.name} · ${top.balance.toLocaleString()} PJP Bucks`);
-      } catch {}
       setLive(extra);
     };
     load();
@@ -41,7 +36,7 @@ export default function ScoreTicker() {
     return () => clearInterval(t);
   }, []);
 
-  const items = [BASE[0], ...live, ...BASE.slice(1)];
+    const items = [BASE[0], BASE[1], ...live, ...BASE.slice(2)];
   const chars = items.join("").length;
 
   return (
