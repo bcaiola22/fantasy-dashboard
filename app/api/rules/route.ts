@@ -58,7 +58,6 @@ function finalize(p: Proposal, needed: number) {
   const { yes, no } = tally(p);
   if (yes >= needed) p.status = "passed";
   else if (no >= needed) p.status = "failed";
-  else if (Date.now() >= p.closesAt) p.status = yes > no ? "passed" : "failed";
   else return false;
   p.closedAt = Date.now();
   return true;

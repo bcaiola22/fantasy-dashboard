@@ -155,8 +155,8 @@ export default function RulesPage() {
           <div style={{ textAlign: "right" }}>
             <b style={{ color, textTransform: "uppercase", fontSize: 13 }}>
               {p.status === "passed" ? "✅ Passed" : p.status === "failed" ? "❌ Failed" : "🗳️ Voting"}
-            </b>
-            {isOpen && <div style={{ fontSize: 12, color: "#94a3b8" }}>{timeLeft(p.closesAt)}</div>}
+         
+
           </div>
         </div>
 
@@ -244,8 +244,7 @@ export default function RulesPage() {
         <h1 style={{ fontSize: 32, fontWeight: 800, margin: "8px 0 0" }}>⚖️ Rules Committee</h1>
         <p style={{ color: "#94a3b8", marginTop: 4 }}>
           Propose a rule change and let the league decide. A proposal passes when {data.needed} of {data.managers.length}{" "}
-          managers vote Yes, and fails at {data.needed} No votes. Otherwise voting closes after {data.voteDays} days
-          and the side with more votes wins (ties fail).
+                    managers vote Yes, and fails at {data.needed} No votes. Voting stays open until one side gets there.
         </p>
 
         <div style={card}>
