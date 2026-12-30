@@ -341,19 +341,26 @@ export async function GET(req: Request) {
       .sort((a, b) => b!.balance + b!.atRisk - (a!.balance + a!.atRisk));
 
     const sorted = [...all].sort((a, b) => b.placedAt - a.placedAt);
-        const byId = new Map(games.map((g) => [g.id, g]));
+            const byId = new Map(games.map((g) => [g.id, g]));
     const liveProps = new Map<number, Prop[]>();
     for (const b of sorted) {
-      if (b.status !== "pending") continue;
+      if (!b.legs.some((l) => !l.result)) continue; // every leg already graded
       for (const l of b.legs) {
+        if (l.result) continue;
+        const g = byId.get(l.gameId);
         let pr: Prop | undefined;
         if (l.type === "pp") {
           const per = l.period ?? period;
           if (!liveProps.has(per)) liveProps.set(per, await loadProps(year, per, true).catch(() => [] as Prop[]));
           const [pid, mk] = l.pick.split(":");
           pr = liveProps.get(per)!.find((x) => x.playerId === Number(pid) && x.market === (mk ?? "fpts"));
+          const c = propClinch(l, pr);
+          if (pr?.done && c) { l.result = c; continue; } // player's game is over
+        } else if (l.type !== "fut" && g && g.status === "final" && g.home && g.away) {
+          l.result = gradeLeg(l, g); // fantasy matchup is over
+          continue;
         }
-        l.live = liveOf(l, byId.get(l.gameId), pr, fx);
+        l.live = liveOf(l, g, pr, fx);
       }
     }
     return Response.json(
