@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import NavBar from "./Components/NavBar";
 import ThisWeekInHistory from "./Components/ThisWeekInHistory";
 import PlayoffBracket from "./Components/PlayoffBracket";
+import ScoreTicker from "./Components/ScoreTicker";
 
 type Team = {
   id: number;
@@ -143,7 +144,11 @@ export default function Home() {
 
         {dashboard && (
           <>
-            <h1>🏈 {dashboard.leagueName}</h1>
+            <div style={{ display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
+  {/* ⬇️ your existing PJP BOYS heading stays here, unchanged */}
+  <h1>🏈 PJP BOYS</h1>
+  <ScoreTicker />
+</div>
 
             <div className="card">
               <h3>🏆 League Leader</h3>
