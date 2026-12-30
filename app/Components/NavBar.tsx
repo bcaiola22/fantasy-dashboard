@@ -16,6 +16,7 @@ const LINKS = [
     { href: "/trades", label: "🔄 Trades" },
   { href: "/manager", label: "👤 Managers" },
     { href: "/gamblers", label: "🎰 Sportsbook" },
+    { href: "/rules", label: "⚖️ Rules" },
 ];
 
 export default function NavBar() {
