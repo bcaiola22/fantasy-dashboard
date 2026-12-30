@@ -152,11 +152,10 @@ export default function RulesPage() {
               Proposed by {p.author} · {new Date(p.createdAt).toLocaleDateString()}
             </div>
           </div>
-          <div style={{ textAlign: "right" }}>
+                   <div style={{ textAlign: "right" }}>
             <b style={{ color, textTransform: "uppercase", fontSize: 13 }}>
               {p.status === "passed" ? "✅ Passed" : p.status === "failed" ? "❌ Failed" : "🗳️ Voting"}
-         
-
+            </b>
           </div>
         </div>
 
