@@ -150,31 +150,32 @@ export default function Home() {
   <ScoreTicker />
 </div>
 
-            <div className="card">
-              <h3>🏆 League Leader</h3>
-              <p>{dashboard.leader}</p>
-              <p>Record: {dashboard.leaderRecord}</p>
-            </div>
+                        <div className="jumbo-board">
+              <div className="jumbo-tile">
+                <div className="jumbo-label">🏆 League Leader</div>
+                <div className="jumbo-num">{dashboard.leaderRecord}</div>
+                <div className="jumbo-team">{dashboard.leader}</div>
+              </div>
 
-            <div className="card">
-              <h3>🔥 Most Season Points</h3>
-              <p>{dashboard.mostPointsTeam}</p>
-              <p>
-                {Number(dashboard.mostPoints).toFixed(2)} Points
-              </p>
-            </div>
+              <div className="jumbo-tile">
+                <div className="jumbo-label">🔥 Most Points</div>
+                <div className="jumbo-num">
+                  {Number(dashboard.mostPoints).toLocaleString(undefined, { maximumFractionDigits: 1 })}
+                </div>
+                <div className="jumbo-team">{dashboard.mostPointsTeam}</div>
+              </div>
 
-            <div className="card">
-              <h3>📈 Power Rankings Leader</h3>
-              <p>{dashboard.powerLeader}</p>
-              <p>
-                Power Score: {dashboard.powerScore.toFixed(1)}
-              </p>
-            </div>
+              <div className="jumbo-tile">
+                <div className="jumbo-label">📈 Power Leader</div>
+                <div className="jumbo-num">{dashboard.powerScore.toFixed(1)}</div>
+                <div className="jumbo-team">{dashboard.powerLeader}</div>
+              </div>
 
-            <div className="card">
-              <h3>👥 League Teams</h3>
-              <p>{dashboard.teams}</p>
+              <div className="jumbo-tile">
+                <div className="jumbo-label">👥 Teams</div>
+                <div className="jumbo-num">{dashboard.teams}</div>
+                <div className="jumbo-team">PJP BOYS League</div>
+              </div>
             </div>
           </>
         )}

@@ -439,3 +439,50 @@ nav ul,
 nav > div {
   gap: 2px !important;
 }
+/* ===== JUMBOTRON STAT BOARD ===== */
+.jumbo-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin: 20px 0 28px;
+}
+.jumbo-tile {
+  position: relative;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255,255,255,0.05) 1px, transparent 0) 0 0 / 6px 6px,
+    linear-gradient(180deg, #0b1220 0%, #05080f 100%);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.12), inset 0 0 30px rgba(0,0,0,0.6);
+  text-align: center;
+  overflow: hidden;
+}
+.jumbo-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #22c55e, transparent);
+}
+.jumbo-label {
+  font-family: "Oswald", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-size: 14px;
+  color: #94a3b8;
+}
+.jumbo-num {
+  font-family: "DotGothic16", monospace;
+  font-size: 44px;
+  line-height: 1.1;
+  margin: 8px 0 6px;
+  color: #facc15;
+  text-shadow: 0 0 8px rgba(250, 204, 21, 0.8), 0 0 22px rgba(250, 160, 21, 0.45);
+}
+.jumbo-team {
+  font-family: "Rajdhani", sans-serif;
+  font-weight: 700;
+  font-size: 17px;
+  color: #e2e8f0;
+}
