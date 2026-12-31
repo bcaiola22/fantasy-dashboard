@@ -319,7 +319,7 @@ function TeamProfileContent() {
       `}</style>
 
       <main style={{ padding: "2rem", maxWidth: 1100, margin: "0 auto" }}>
-        <Link href="/teams" className="lk-back">← Teams</Link>
+        <Link href="/Teams" className="lk-back">← Teams</Link>
 
         {loading && <p>Loading team profile...</p>}
         {error && <p role="alert">{error}</p>}

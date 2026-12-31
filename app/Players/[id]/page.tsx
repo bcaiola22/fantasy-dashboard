@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import Link from "next/link";
+import NavBar from "../../Components/NavBar";
 
 type WeeklyStat = {
   week: number;
@@ -261,481 +261,166 @@ const projectedPoints = weeks
 const projectedWeeks = weeks.filter(
   (stat) => stat.type === "projected"
 ).length;
-  return (
-    <main
-      style={{
-        padding: "30px",
-        maxWidth: "1100px",
-        margin: "auto",
-      }}
-    >
-      <Link href="/Teams">← Back to Teams</Link>
+  const team = nflTeams[player?.nflTeamId ?? -1];
+  const pos = positions[player?.positionId ?? -1] ?? "Other";
+  const posColor: Record<string, string> = { QB: "#ef4444", RB: "#22c55e", WR: "#38bdf8", TE: "#f97316", K: "#a78bfa", "D/ST": "#94a3b8" };
+  const pc = posColor[pos] ?? "#94a3b8";
+  const consColor = consistency === "Very Consistent" ? "#22c55e" : consistency === "Moderately Consistent" ? "#facc15" : consistency === "Volatile" ? "#ef4444" : "#94a3b8";
 
-      {loading && <p>Loading player statistics...</p>}
-
-      {error && <p role="alert">{error}</p>}
-
-      {!loading && player && (
-        <>
-          <div
-  style={{
-    display: "flex",
-    alignItems: "center",
-    gap: "25px",
-    backgroundColor: "#1e293b",
-    padding: "25px",
-    borderRadius: "15px",
-    marginTop: "30px",
-    flexWrap: "wrap",
-  }}
->
-  <PlayerPhoto key={player.id} player={player} />
-
-  <div style={{ flex: "1 1 180px" }}>
-    <h1
-      style={{
-        fontSize: "32px",
-        marginBottom: "10px",
-      }}
-    >
-      {player.name}
-    </h1>
-
-    <p
-      style={{
-        color: "#94a3b8",
-        fontSize: "18px",
-      }}
-    >
-      🏟️{" "}
-      {nflTeams[player.nflTeamId ?? -1]?.name ??
-        "NFL Team Unavailable"}
-    </p>
-
-    <p style={{ marginTop: "8px" }}>
-      🏈 Position:{" "}
-      <strong>
-        {positions[player.positionId ?? -1] ?? "Other"}
-      </strong>
-    </p>
-
-    <p
-      style={{
-        color: "#94a3b8",
-        marginTop: "8px",
-      }}
-    >
-      2026 Fantasy Football Season
-    </p>
-  </div>
-
-  {nflTeams[player.nflTeamId ?? -1] && (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={`https://a.espncdn.com/i/teamlogos/nfl/500/${
-        nflTeams[player.nflTeamId ?? -1].abbreviation
-      }.png`}
-      alt="NFL Team Logo"
-      width={75}
-      height={75}
-      style={{
-        width: "75px",
-        height: "75px",
-        objectFit: "contain",
-      }}
-    />
-  )}
-</div>
-
-          <div
-            style={{
-              background: "#1e293b",
-              borderRadius: "12px",
-              padding: "20px",
-              marginTop: "25px",
-            }}
-          >
-            <h2>🔥 Season Fantasy Points</h2>
-<h1
-  style={{
-    color: "#22c55e",
-    fontSize: "36px",
-    marginTop: "10px",
-    marginBottom: "20px",
-  }}
->
-  {player.seasonPoints !== null
-    ? player.seasonPoints.toFixed(2)
-    : "N/A"}
-</h1>
-            {/* Advanced Player Statistics */}
-<section
-  style={{
-    marginTop: "25px",
-    marginBottom: "25px",
-  }}
->
-  <h2 style={{ marginBottom: "20px" }}>
-    📊 Advanced Player Analytics
-  </h2>
-
-  <div
-    style={{
-      display: "grid",
-      gridTemplateColumns:
-        "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
-      gap: "15px",
-    }}
-  >
-    {[
-      {
-        title: "🏆 Best Week",
-        value: bestWeek
-          ? `${bestWeek.points.toFixed(2)} PTS`
-          : "N/A",
-        detail: bestWeek
-          ? `Week ${bestWeek.week}`
-          : "No actual scores",
-      },
-      {
-        title: "📉 Worst Week",
-        value: worstWeek
-          ? `${worstWeek.points.toFixed(2)} PTS`
-          : "N/A",
-        detail: worstWeek
-          ? `Week ${worstWeek.week}`
-          : "No actual scores",
-      },
-      {
-        title: "📊 Average Points",
-        value:
-          average !== null
-            ? `${average.toFixed(2)} PTS`
-            : "N/A",
-        detail: "Per recorded actual week",
-      },
-      {
-        title: "🎯 Consistency",
-        value: consistency,
-        detail:
-          standardDeviation !== null
-            ? `Std. Dev: ${standardDeviation.toFixed(2)}`
-            : "No actual scores",
-      },
-      {
-        title: "🏈 Recorded Weeks",
-        value: `${recordedWeeks}`,
-        detail: "Weeks with actual scores",
-      },
-      {
-        title: "🔮 Future Projections",
-        value: projectedWeeks
-          ? `${projectedPoints.toFixed(2)} PTS`
-          : "N/A",
-        detail: `${projectedWeeks} projected weeks`,
-      },
-    ].map((stat) => (
-      <div
-        key={stat.title}
-        style={{
-          padding: "22px",
-          backgroundColor: "#1e293b",
-          borderRadius: "12px",
-          border: "1px solid #334155",
-        }}
-      >
-        <h3
-          style={{
-            fontSize: "16px",
-            color: "#94a3b8",
-            marginBottom: "12px",
-          }}
-        >
-          {stat.title}
-        </h3>
-
-        <p
-          style={{
-            fontSize: "25px",
-            fontWeight: "bold",
-            color: "#22c55e",
-            overflowWrap: "anywhere",
-          }}
-        >
-          {stat.value}
-        </p>
-
-        <p
-          style={{
-            fontSize: "13px",
-            marginTop: "8px",
-            color: "#94a3b8",
-          }}
-        >
-          {stat.detail}
-        </p>
-      </div>
-    ))}
-  </div>
-</section>
-          
-            <h2>📊 Weekly Performance</h2>
-{/* Weekly fantasy points chart */}
-<div
-  style={{
-    backgroundColor: "#0f172a",
-    borderRadius: "12px",
-    padding: "20px",
-    marginTop: "20px",
-    marginBottom: "25px",
-  }}
->
-  <h3 style={{ marginBottom: "10px" }}>
-    📈 Season Scoring Chart
-  </h3>
-
-  <div
-    style={{
-      display: "flex",
-      gap: "20px",
-      flexWrap: "wrap",
-      marginBottom: "20px",
-      fontSize: "14px",
-    }}
-  >
-    <span style={{ color: "#22c55e" }}>
-      ● Actual Points
-    </span>
-
-    <span style={{ color: "#60a5fa" }}>
-      ● Projected Points
-    </span>
-
-    <span style={{ color: "#94a3b8" }}>
-      ● Unavailable
-    </span>
-  </div>
-
-  <div
-    style={{
-      overflowX: "auto",
-      paddingBottom: "10px",
-    }}
-  >
-    <div
-      style={{
-        display: "flex",
-        gap: "8px",
-        minWidth: "900px",
-        alignItems: "flex-end",
-      }}
-    >
-      {displayWeeks.map((week) => {
-        const hasPoints = week.points !== null;
-        const points = week.points ?? 0;
-
-        const color =
-          week.type === "actual"
-            ? "#22c55e"
-            : week.type === "projected"
-              ? "#60a5fa"
-              : "#64748b";
-
-        const positiveHeight =
-          hasPoints && points > 0
-            ? (points / chartMaxPositive) * 150
-            : 0;
-
-        const negativeHeight =
-          hasPoints && points < 0
-            ? (Math.abs(points) / chartMaxNegative) * 45
-            : 0;
-
-        return (
-          <div
-            key={week.week}
-            title={`Week ${week.week}: ${
-              hasPoints
-                ? `${points.toFixed(2)} points (${week.type})`
-                : "Unavailable"
-            }`}
-            aria-label={`Week ${week.week}: ${
-              hasPoints
-                ? `${points.toFixed(2)} fantasy points, ${week.type}`
-                : "No data available"
-            }`}
-            style={{
-              flex: "1 0 42px",
-              textAlign: "center",
-            }}
-          >
-            {/* Positive scoring area */}
-            <div
-              style={{
-                height: "150px",
-                display: "flex",
-                alignItems: "flex-end",
-                justifyContent: "center",
-              }}
-            >
-              <div
-                style={{
-                  width: "75%",
-                  height: `${positiveHeight}px`,
-                  backgroundColor: color,
-                  borderRadius: "5px 5px 0 0",
-                }}
-              />
-            </div>
-
-            {/* Zero baseline */}
-            <div
-              style={{
-                height: "2px",
-                backgroundColor: "#64748b",
-              }}
-            />
-
-            {/* Negative scoring area */}
-            <div
-              style={{
-                height: "45px",
-                display: "flex",
-                alignItems: "flex-start",
-                justifyContent: "center",
-              }}
-            >
-              {negativeHeight > 0 ? (
-                <div
-                  style={{
-                    width: "75%",
-                    height: `${negativeHeight}px`,
-                    backgroundColor: color,
-                    borderRadius: "0 0 5px 5px",
-                  }}
-                />
-              ) : !hasPoints ? (
-                <span style={{ color: "#94a3b8" }}>
-                  ·
-                </span>
-              ) : null}
-            </div>
-
-            <p
-              style={{
-                color: "#94a3b8",
-                fontSize: "12px",
-                marginTop: "6px",
-              }}
-            >
-              W{week.week}
-            </p>
-          </div>
-        );
-      })}
-    </div>
-  </div>
-
-  <p
-    style={{
-      color: "#94a3b8",
-      fontSize: "12px",
-      marginTop: "12px",
-    }}
-  >
-    Bar heights represent fantasy points. Hover over a bar
-    to see its exact score. Scroll horizontally on smaller screens.
-  </p>
-</div>
-            {weeks.length === 0 ? (
-              <p>
-                Weekly scoring data is not available from
-                the current ESPN roster response.
-              </p>
-            ) : (
-              <>
-                {displayWeeks.map((stat) => {
-  const isActual = stat.type === "actual";
-  const isProjected = stat.type === "projected";
-
-  const scoreColor = isActual
-    ? "#22c55e"
-    : isProjected
-      ? "#60a5fa"
-      : "#94a3b8";
+  const tiles = [
+    { t: "🏆 Best Week", v: bestWeek ? bestWeek.points.toFixed(1) : "—", d: bestWeek ? `Week ${bestWeek.week}` : "No scores yet", c: "#22c55e" },
+    { t: "📉 Worst Week", v: worstWeek ? worstWeek.points.toFixed(1) : "—", d: worstWeek ? `Week ${worstWeek.week}` : "No scores yet", c: "#ef4444" },
+    { t: "📊 Average", v: average !== null ? average.toFixed(1) : "—", d: "Per game played", c: "#facc15" },
+    { t: "🎯 Consistency", v: consistency === "Moderately Consistent" ? "Steady" : consistency === "Very Consistent" ? "Rock Solid" : consistency, d: standardDeviation !== null ? `Swing ±${standardDeviation.toFixed(1)} pts` : "—", c: consColor, word: true },
+    { t: "🏈 Games", v: `${recordedWeeks}`, d: "Weeks with scores", c: "#facc15" },
+    { t: "🔮 Projected Left", v: projectedWeeks ? projectedPoints.toFixed(1) : "—", d: `${projectedWeeks} weeks remaining`, c: "#38bdf8" },
+  ];
 
   return (
-    <div
-      key={stat.week}
-      style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: "12px",
-        padding: "15px",
-        marginTop: "10px",
-        background: "#0f172a",
-        borderRadius: "8px",
-        flexWrap: "wrap",
-      }}
-    >
-      <span>Week {stat.week}</span>
+    <>
+      <NavBar />
+      <style>{`
+        .pl-back {
+          display: inline-block; color: #facc15; background: none; cursor: pointer; font-family: "Oswald", sans-serif;
+          letter-spacing: 1px; border: 1px solid rgba(250,204,21,0.4); border-radius: 8px; padding: 4px 12px; font-size: 16px;
+        }
+        .pl-back:hover { box-shadow: 0 0 12px rgba(250,204,21,0.4); }
+        .pl-panel {
+          position: relative; overflow: hidden; border-radius: 16px; margin-top: 18px;
+          background:
+            radial-gradient(circle at 1px 1px, rgba(255,255,255,0.04) 1px, transparent 0) 0 0 / 6px 6px,
+            linear-gradient(180deg, #0b1220, #04070d);
+          border: 1px solid rgba(250,204,21,0.3);
+          box-shadow: inset 0 0 30px rgba(0,0,0,0.6);
+        }
+        .pl-hero { display: flex; align-items: center; gap: 22px; padding: 22px; flex-wrap: wrap; }
+        .pl-logo-bg { position: absolute; right: -30px; top: 50%; transform: translateY(-50%); width: 260px; opacity: 0.12; pointer-events: none; }
+        .pl-pos { font-family: "Rajdhani", sans-serif; font-weight: 700; border: 1px solid; border-radius: 6px; padding: 0 8px; font-size: 14px; }
+        .pl-big {
+          font-family: "DotGothic16", monospace; font-size: 54px; line-height: 1; color: #facc15;
+          text-shadow: 0 0 10px rgba(250,204,21,0.8), 0 0 26px rgba(250,160,21,0.45);
+        }
+        .pl-lbl { font-family: "Oswald", sans-serif; letter-spacing: 2px; font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+        .pl-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 18px; }
+        .pl-tile { padding: 14px; text-align: center; }
+        .pl-tv { font-family: "DotGothic16", monospace; font-size: 32px; margin: 6px 0 2px; }
+        .pl-tv.word { font-family: "Oswald", sans-serif; font-size: 24px; letter-spacing: 1px; }
+        .pl-td { font-size: 12px; color: #64748b; }
+        .pl-chart { display: flex; gap: 6px; align-items: flex-end; min-width: 720px; }
+        .pl-col { flex: 1 0 34px; text-align: center; }
+        .pl-val { font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 11px; color: #cbd5e1; height: 16px; }
+        .pl-strip { display: grid; grid-template-columns: repeat(18, minmax(40px, 1fr)); min-width: 720px; margin-top: 14px; border-top: 1px dashed rgba(148,163,184,0.25); }
+        .pl-cell { text-align: center; padding: 8px 2px; border-right: 1px solid rgba(148,163,184,0.08); }
+        .pl-wk { font-family: "Oswald", sans-serif; font-size: 11px; color: #64748b; letter-spacing: 1px; }
+        .pl-sc { font-family: "DotGothic16", monospace; font-size: 15px; }
+        @media (max-width: 600px) { .pl-big { font-size: 40px; } .pl-tv { font-size: 24px; } }
+      `}</style>
 
-      <div style={{ textAlign: "right" }}>
-        <strong
-          style={{
-            color: scoreColor,
-            fontSize: "18px",
-          }}
-        >
-          {stat.points !== null
-            ? `${stat.points.toFixed(2)} PTS`
-            : "N/A"}
-        </strong>
+      <main style={{ padding: "2rem", maxWidth: 1100, margin: "0 auto" }}>
+        <button className="pl-back" onClick={() => window.history.back()}>← Back</button>
 
-        <p
-          style={{
-            color: "#94a3b8",
-            fontSize: "12px",
-          }}
-        >
-          {isActual
-            ? "✅ Actual"
-            : isProjected
-              ? "🔮 Projected"
-              : "⏳ Not available"}
-        </p>
-      </div>
-    </div>
-  );
-})}
+        {loading && <p>Loading player statistics...</p>}
+        {error && <p role="alert">{error}</p>}
 
-                <div style={{ marginTop: "25px" }}>
-                  <h3>🏆 Best Week</h3>
-
-                  <p>
-  {bestWeek
-    ? `Week ${bestWeek.week}: ${bestWeek.points.toFixed(2)} points`
-    : "No actual scores available"}
-</p>
-
-                  <h3 style={{ marginTop: "15px" }}>
-                    📈 Average Per Recorded Week
-                  </h3>
-
-                  <p>
-  {average !== null
-    ? `${average.toFixed(2)} points`
-    : "No actual scores available"}
-</p>
-
+        {!loading && player && (
+          <>
+            {/* HERO */}
+            <div className="pl-panel pl-hero">
+              {team && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="pl-logo-bg" src={`https://a.espncdn.com/i/teamlogos/nfl/500/${team.abbreviation}.png`} alt="" />
+              )}
+              <PlayerPhoto key={player.id} player={player} />
+              <div style={{ flex: "1 1 200px", position: "relative" }}>
+                <h1 style={{ margin: 0 }}>{player.name}</h1>
+                <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 6, color: "#94a3b8", flexWrap: "wrap" }}>
+                  <span className="pl-pos" style={{ color: pc, borderColor: pc }}>{pos}</span>
+                  {team?.name ?? "Free Agent"}
                 </div>
-              </>
-            )}
-          </div>
-        </>
-      )}
-    </main>
+              </div>
+              <div style={{ textAlign: "right", position: "relative" }}>
+                <div className="pl-big">{player.seasonPoints !== null ? player.seasonPoints.toFixed(1) : "—"}</div>
+                <div className="pl-lbl">2026 Season Points</div>
+              </div>
+            </div>
+
+            {/* ANALYTICS TILES */}
+            <div className="pl-tiles">
+              {tiles.map((s) => (
+                <div key={s.t} className="pl-panel pl-tile" style={{ marginTop: 0 }}>
+                  <div className="pl-lbl">{s.t}</div>
+                  <div className={`pl-tv ${s.word ? "word" : ""}`} style={{ color: s.c, textShadow: `0 0 8px ${s.c}99` }}>{s.v}</div>
+                  <div className="pl-td">{s.d}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* CHART + WEEK STRIP */}
+            <div className="pl-panel" style={{ padding: 20 }}>
+              <h2 style={{ margin: "0 0 6px" }}>📈 Weekly Performance</h2>
+              <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13, marginBottom: 14 }}>
+                <span style={{ color: "#22c55e" }}>● Actual</span>
+                <span style={{ color: "#38bdf8" }}>● Projected</span>
+                <span style={{ color: "#facc15" }}>● Best week</span>
+                <span style={{ color: "#ef4444" }}>● Worst week</span>
+              </div>
+
+              {weeks.length === 0 ? (
+                <p>Weekly scoring data isn&apos;t available for this player yet.</p>
+              ) : (
+                <div style={{ overflowX: "auto", paddingBottom: 6 }}>
+                  <div className="pl-chart">
+                    {displayWeeks.map((w) => {
+                      const has = w.points !== null;
+                      const p = w.points ?? 0;
+                      const isBest = bestWeek && w.type === "actual" && w.week === bestWeek.week;
+                      const isWorst = worstWeek && w.type === "actual" && w.week === worstWeek.week;
+                      const color = isBest ? "#facc15" : isWorst ? "#ef4444" : w.type === "actual" ? "#22c55e" : w.type === "projected" ? "#38bdf8" : "#334155";
+                      const up = has && p > 0 ? (p / chartMaxPositive) * 150 : 0;
+                      const down = has && p < 0 ? (Math.abs(p) / chartMaxNegative) * 40 : 0;
+                      return (
+                        <div key={w.week} className="pl-col" title={`Week ${w.week}: ${has ? `${p.toFixed(2)} (${w.type})` : "Bye / no data"}`}>
+                          <div className="pl-val">{has ? p.toFixed(1) : ""}</div>
+                          <div style={{ height: 150, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+                            <div
+                              style={{
+                                width: "72%",
+                                height: up,
+                                background: w.type === "projected" ? `repeating-linear-gradient(45deg, ${color}, ${color} 4px, ${color}88 4px, ${color}88 8px)` : color,
+                                borderRadius: "5px 5px 0 0",
+                                boxShadow: isBest || isWorst ? `0 0 14px ${color}` : `0 0 6px ${color}55`,
+                              }}
+                            />
+                          </div>
+                          <div style={{ height: 2, background: "#475569" }} />
+                          <div style={{ height: down ? 40 : 6, display: "flex", justifyContent: "center" }}>
+                            {down > 0 && <div style={{ width: "72%", height: down, background: color, borderRadius: "0 0 5px 5px" }} />}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pl-strip">
+                    {displayWeeks.map((w) => {
+                      const c = w.type === "actual" ? "#22c55e" : w.type === "projected" ? "#38bdf8" : "#475569";
+                      return (
+                        <div key={w.week} className="pl-cell">
+                          <div className="pl-wk">W{w.week}</div>
+                          <div className="pl-sc" style={{ color: c }}>
+                            {w.points !== null ? w.points.toFixed(1) : "BYE"}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </main>
+    </>
   );
 }
 
