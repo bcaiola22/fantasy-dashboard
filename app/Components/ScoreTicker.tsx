@@ -24,8 +24,13 @@ export default function ScoreTicker() {
         const games: Game[] = (d.rounds ?? []).flatMap((r: { games: Game[] }) => r.games);
         for (const g of games) {
           if (g.bye || !g.home || !g.away || g.status === "upcoming") continue;
-          if (g.status === "live") {
-            extra.push(`🔴 LIVE: ${g.home.team} ${g.home.points.toFixed(1)} – ${g.away.team} ${g.away.points.toFixed(1)}`);
+                    if (g.status === "live") {
+            const started = g.home.points > 0 || g.away.points > 0;
+            extra.push(
+              started
+                ? `🔴 LIVE: ${g.home.team} ${g.home.points.toFixed(1)} – ${g.away.team} ${g.away.points.toFixed(1)}`
+                : `🏈 UP NEXT: ${g.home.team} vs ${g.away.team}`
+            );
           }
         }
       } catch {}
