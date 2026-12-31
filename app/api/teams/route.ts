@@ -54,10 +54,12 @@ export async function GET() {
             .join(" ") ||
           `Team ${team.id}`,
         owner:
-          member?.displayName ||
           [member?.firstName, member?.lastName]
             .filter(Boolean)
-            .join(" ") ||
+            .join(" ")
+            .replace(/\s+/g, " ")
+            .trim() ||
+          member?.displayName ||
           "Unknown",
       };
     });
