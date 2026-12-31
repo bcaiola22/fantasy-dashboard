@@ -166,7 +166,7 @@ export default function Home() {
               </div>
 
               <div className="jumbo-tile">
-                <div className="jumbo-label">📈 Power Leader</div>
+                <div className="jumbo-label">📈 Power Rankings Leader</div>
                 <div className="jumbo-num">{dashboard.powerScore.toFixed(1)}</div>
                 <div className="jumbo-team">{dashboard.powerLeader}</div>
               </div>
