@@ -4,14 +4,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 const LINKS = [
-  { href: "/", label: "🏠 Dashboard" },
+  { href: "/", label: "🏠 Home" },
   { href: "/Standings", label: "🏆 Standings" },
   { href: "/PowerRankings", label: "📈 Power Rankings" },
   { href: "/Teams", label: "👥 Teams" },
   { href: "/Compare", label: "⚔️ Compare" },
-  { href: "/Records", label: "🏆 League Records" },
+  { href: "/Records", label: "🏆 History" },
   { href: "/record-book", label: "📖 Record Book" },
-  { href: "/draft-history", label: "📋 Draft History" },
+  { href: "/draft-history", label: "📋 Draft Info" },
   { href: "/waivers", label: "🧲 Waivers" },
     { href: "/trades", label: "🔄 Trades" },
   { href: "/manager", label: "👤 Managers" },
