@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import NavBar from "../Components/NavBar";
 
 type Team = {
   id: number;
@@ -702,456 +702,249 @@ const headToHead =
     higher: true,
   },
 ] as const;
-
   function format(value: number | null) {
-    return value === null ? "N/A" : value.toFixed(2);
+    return value === null ? "—" : value.toFixed(1);
   }
 
+  const P1 = "#22c55e";
+  const P2 = "#a78bfa";
+
+  const photo = (p: PlayerData) => {
+    const t = nflTeams[p.nflTeamId ?? -1];
+    return p.positionId === 16
+      ? t ? `https://a.espncdn.com/i/teamlogos/nfl/500/${t.abbreviation}.png` : ""
+      : `https://a.espncdn.com/i/headshots/nfl/players/full/${p.id}.png`;
+  };
+
+  let wins1 = 0;
+  let wins2 = 0;
+  if (firstStats && secondStats) {
+    metrics.forEach((m) => {
+      const a = firstStats[m.key];
+      const b = secondStats[m.key];
+      if (a === null || b === null || a === b) return;
+      if (m.higher ? a > b : a < b) wins1++;
+      else wins2++;
+    });
+  }
+
+  const selStyle: React.CSSProperties = {
+    width: "100%",
+    padding: "12px",
+    background: "linear-gradient(180deg, #0f1a2e, #070b14)",
+    color: "white",
+    border: "1px solid rgba(250,204,21,0.3)",
+    borderRadius: "10px",
+    fontSize: "15px",
+  };
+
   return (
-    <main
-      style={{
-        padding: "30px",
-        maxWidth: "1100px",
-        margin: "auto",
-      }}
-    >
-      <Link href="/Teams">← Back to Teams</Link>
-
-      <h1 style={{ marginTop: "25px" }}>
-        ⚔️ Player Comparison
-      </h1>
-
-      <p>Compare players using PJP BOYS fantasy scoring.</p>
-<div
-  style={{
-    background: "#1e293b",
-    padding: "25px",
-    borderRadius: "12px",
-    marginTop: "25px",
-  }}
->
-  <div
-    style={{
-      display: "grid",
-      gridTemplateColumns:
-        "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
-      gap: "20px",
-    }}
-  >
-    {[
-      {
-        label: "Player 1",
-        value: firstId,
-        setter: (id: string) => {
-          setFirstId(id);
-          setFirstExcludedWeek(null);
-          setFirst(null);
-        },
-      },
-      {
-        label: "Player 2",
-        value: secondId,
-        setter: (id: string) => {
-          setSecondId(id);
-          setSecondExcludedWeek(null);
-          setSecond(null);
-        },
-      },
-    ].map((selector) => (
-      <div key={selector.label}>
-        <label
-          htmlFor={selector.label}
-          style={{
-            display: "block",
-            marginBottom: "8px",
-          }}
-        >
-          {selector.label}
-        </label>
-
-        <select
-          id={selector.label}
-          value={selector.value}
-          onChange={(event) =>
-            selector.setter(event.target.value)
-          }
-          disabled={loadingPlayers}
-          style={{
-            width: "100%",
-            padding: "12px",
-            background: "#0f172a",
-            color: "white",
-            border: "1px solid #475569",
-            borderRadius: "8px",
-          }}
-        >
-          <option value="">Select a player</option>
-
-          {players.map((player) => (
-            <option key={player.id} value={player.id}>
-              {player.name} ({player.position})
-            </option>
-          ))}
-        </select>
-      </div>
-    ))}
-  </div>
-      <div
-  style={{
-    display: "grid",
-    gridTemplateColumns:
-      "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
-    gap: "20px",
-    marginTop: "20px",
-  }}
->
-  {[
-    {
-      player: first,
-      label: "Player 1",
-      value: firstExcludedWeek,
-      setter: setFirstExcludedWeek,
-    },
-    {
-      player: second,
-      label: "Player 2",
-      value: secondExcludedWeek,
-      setter: setSecondExcludedWeek,
-    },
-  ].map((item) => (
-    <div key={item.label}>
-      <label
-        style={{ display: "block", marginBottom: "8px" }}
-      >
-        Confirmed missed week: {item.label}
-      </label>
-
-      <select
-        aria-label={`Confirmed missed week for ${item.label}`}
-        value={item.value ?? ""}
-        onChange={(event) =>
-          item.setter(
-            event.target.value === ""
-              ? null
-              : Number(event.target.value)
-          )
+    <>
+      <NavBar />
+      <style>{`
+        .cp-panel {
+          border-radius: 16px; margin-top: 18px; padding: 22px;
+          background:
+            radial-gradient(circle at 1px 1px, rgba(255,255,255,0.04) 1px, transparent 0) 0 0 / 6px 6px,
+            linear-gradient(180deg, #0b1220, #04070d);
+          border: 1px solid rgba(250,204,21,0.3);
+          box-shadow: inset 0 0 30px rgba(0,0,0,0.6);
         }
-        disabled={!item.player}
-        style={{
-          width: "100%",
-          padding: "12px",
-          background: "#0f172a",
-          color: "white",
-          border: "1px solid #475569",
-          borderRadius: "8px",
-        }}
-      >
-        <option value="">None</option>
+        .cp-lbl { font-family: "Oswald", sans-serif; letter-spacing: 2px; font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+        .cp-go {
+          margin-top: 18px; padding: 12px 28px; border: none; border-radius: 10px; cursor: pointer;
+          background: linear-gradient(180deg, #facc15, #ca8a04); color: #0b1220;
+          font-family: "Oswald", sans-serif; font-size: 18px; letter-spacing: 1.5px;
+          box-shadow: 0 0 18px rgba(250,204,21,0.45);
+        }
+        .cp-go:disabled { opacity: .5; cursor: wait; }
+        .cp-adv summary { cursor: pointer; color: #94a3b8; margin-top: 14px; font-size: 14px; }
+        .cp-face { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
+        .cp-side { display: flex; align-items: center; gap: 14px; }
+        .cp-side.r { flex-direction: row-reverse; text-align: right; }
+        .cp-img { width: 96px; height: 96px; object-fit: contain; border-radius: 14px; background: #0b1220; border: 2px solid; }
+        .cp-name { font-family: "Oswald", sans-serif; font-size: 24px; color: #f8fafc; line-height: 1.1; }
+        .cp-sub { color: #94a3b8; font-size: 14px; }
+        .cp-pts { font-family: "DotGothic16", monospace; font-size: 34px; margin-top: 4px; }
+        .cp-vs {
+          font-family: "Oswald", sans-serif; font-size: 40px; color: #facc15;
+          text-shadow: 0 0 14px rgba(250,204,21,0.8); padding: 0 6px;
+        }
+        .cp-row { display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(148,163,184,0.1); }
+        .cp-val { font-family: "DotGothic16", monospace; font-size: 22px; }
+        .cp-mid { text-align: center; }
+        .cp-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgba(148,163,184,0.12); margin-top: 6px; }
+        .cp-verdict {
+          text-align: center; margin-top: 18px; padding: 16px; border-radius: 12px;
+          font-family: "Oswald", sans-serif; font-size: 22px; letter-spacing: 1px;
+          background: rgba(250,204,21,0.08); border: 1px solid rgba(250,204,21,0.45); color: #facc15;
+          box-shadow: 0 0 20px rgba(250,204,21,0.15);
+        }
+        .cp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 14px; }
+        .cp-tile { padding: 14px; text-align: center; border-radius: 12px; background: rgba(2,6,14,0.7); border: 1px solid rgba(148,163,184,0.18); }
+        .cp-tv { font-family: "DotGothic16", monospace; font-size: 28px; color: #facc15; text-shadow: 0 0 8px rgba(250,204,21,0.6); margin: 6px 0 2px; }
+        @media (max-width: 700px) {
+          .cp-face { grid-template-columns: 1fr; text-align: center; }
+          .cp-side, .cp-side.r { flex-direction: column; text-align: center; }
+          .cp-vs { font-size: 28px; }
+          .cp-row { grid-template-columns: 64px 1fr 64px; }
+          .cp-val { font-size: 17px; }
+        }
+      `}</style>
 
-        {item.player?.weeklyStats
-          .filter(
-            (week) =>
-              week.type === "actual" &&
-              week.points === 0
-          )
-          .map((week) => (
-            <option key={week.week} value={week.week}>
-              Week {week.week}
-            </option>
-          ))}
-      </select>
-    </div>
-  ))}
-</div>
+      <main style={{ padding: "2rem", maxWidth: 1100, margin: "0 auto" }}>
+        <h1>⚔️ Head-to-Head</h1>
+        <p style={{ color: "#94a3b8" }}>Pick any two players in the league and settle the argument.</p>
 
-<p
-  style={{
-    color: "#94a3b8",
-    marginTop: "12px",
-    fontSize: "13px",
-  }}
->
-  Only select a week when you have confirmed the player
-  missed that game. A zero score alone does not prove
-  the player was inactive.
-</p>
-
-        <button
-          type="button"
-          onClick={comparePlayers}
-          disabled={loading || loadingPlayers}
-          style={{
-            marginTop: "20px",
-            padding: "12px 25px",
-            background: "#2563eb",
-            color: "#ffffff",
-            border: 0,
-            borderRadius: "8px",
-            cursor: "pointer",
-          }}
-        >
-          {loading ? "Comparing..." : "⚔️ Compare Players"}
-        </button>
-
-        {loadingPlayers && <p>Loading league players...</p>}
-
-        {error && <p role="alert">{error}</p>}
-      </div>
-
-      {first !== null && second !== null && firstStats !== null && secondStats !== null && (
-        <section style={{ marginTop: "30px" }}>
-          <h2>
-            {first.name} vs. {second.name}
-          </h2>
-{/* Player comparison cards */}
-<div
-  style={{
-    display: "grid",
-    gridTemplateColumns:
-      "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
-    gap: "20px",
-    marginTop: "25px",
-    marginBottom: "25px",
-  }}
->
-  <ComparisonPlayerCard
-    key={first.id}
-    player={first}
-    color="#22c55e"
-  />
-
-  <ComparisonPlayerCard
-    key={second.id}
-    player={second}
-    color="#a78bfa"
-  />
-</div>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr 1fr",
-              gap: "10px",
-              background: "#1e293b",
-              borderRadius: "12px",
-              padding: "20px",
-              marginTop: "20px",
-              textAlign: "center",
-              overflowWrap: "anywhere",
-            }}
-          >
-            <strong>{first.name}</strong>
-            <strong>Statistic</strong>
-            <strong>{second.name}</strong>
-
-            {metrics.map((metric) => {
-              const a = firstStats[metric.key];
-              const b = secondStats[metric.key];
-
-              const firstWins =
-                a !== null &&
-                b !== null &&
-                (metric.higher ? a > b : a < b);
-
-              const secondWins =
-                a !== null &&
-                b !== null &&
-                (metric.higher ? b > a : b < a);
-
-              return (
-                <div
-                  key={metric.key}
-                  style={{ display: "contents" }}
-                >
-                  <div
-                    style={{
-                      padding: "12px 0",
-                      color: firstWins ? "#22c55e" : "#ffffff",
-                      borderTop: "1px solid #334155",
-                    }}
-                  >
-                    {format(a)}
-                  </div>
-
-                  <div
-                    style={{
-                      padding: "12px 0",
-                      color: "#94a3b8",
-                      borderTop: "1px solid #334155",
-                    }}
-                  >
-                    {metric.label}
-                  </div>
-
-                  <div
-                    style={{
-                      padding: "12px 0",
-                      color: secondWins ? "#22c55e" : "#ffffff",
-                      borderTop: "1px solid #334155",
-                    }}
-                  >
-                    {format(b)}
-                  </div>
-                </div>
-              );
-            })}
+        {/* PICKERS */}
+        <div className="cp-panel">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 18 }}>
+            {[
+              { label: "Player 1", color: P1, value: firstId, set: (id: string) => { setFirstId(id); setFirstExcludedWeek(null); setFirst(null); } },
+              { label: "Player 2", color: P2, value: secondId, set: (id: string) => { setSecondId(id); setSecondExcludedWeek(null); setSecond(null); } },
+            ].map((s) => (
+              <div key={s.label}>
+                <div className="cp-lbl" style={{ color: s.color, marginBottom: 6 }}>● {s.label}</div>
+                <select value={s.value} onChange={(e) => s.set(e.target.value)} disabled={loadingPlayers} style={{ ...selStyle, borderColor: s.color }}>
+                  <option value="">{loadingPlayers ? "Loading players..." : "Select a player"}</option>
+                  {players.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name} ({p.position})</option>
+                  ))}
+                </select>
+              </div>
+            ))}
           </div>
 
-          <p
-            style={{
-              marginTop: "15px",
-              color: "#94a3b8",
-              fontSize: "14px",
-            }}
-          >
-            Green highlights the leading value. Lower standard
-            deviation means more consistent scoring.
-            Projections are not guaranteed results.
-          </p><WeeklyComparisonChart
-  first={first}
-  second={second}
-/>{/* Automatic Head-to-Head Analysis */}
-{headToHead && (
-  <section
-    style={{
-      marginTop: "30px",
-      backgroundColor: "#1e293b",
-      padding: "25px",
-      borderRadius: "15px",
-    }}
-  >
-    <h2>🏆 Head-to-Head Analysis</h2>
+          <button type="button" className="cp-go" onClick={comparePlayers} disabled={loading || loadingPlayers}>
+            {loading ? "Loading..." : "⚔️ FACE OFF"}
+          </button>
 
-    <p
-      style={{
-        color: "#94a3b8",
-        marginTop: "10px",
-        marginBottom: "25px",
-      }}
-    >
-      Based on weeks where both players have ESPN scoring data.
-    </p>
+          {first && second && (
+            <details className="cp-adv">
+              <summary>🏥 Advanced: exclude a confirmed missed game</summary>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 18, marginTop: 10 }}>
+                {[
+                  { p: first, value: firstExcludedWeek, set: setFirstExcludedWeek },
+                  { p: second, value: secondExcludedWeek, set: setSecondExcludedWeek },
+                ].map((it) => (
+                  <div key={it.p.id}>
+                    <div className="cp-lbl" style={{ marginBottom: 6 }}>{it.p.name} missed</div>
+                    <select value={it.value ?? ""} onChange={(e) => it.set(e.target.value === "" ? null : Number(e.target.value))} style={selStyle}>
+                      <option value="">None</option>
+                      {it.p.weeklyStats.filter((w) => w.type === "actual" && w.points === 0).map((w) => (
+                        <option key={w.week} value={w.week}>Week {w.week}</option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+              <p style={{ color: "#64748b", fontSize: 13, marginTop: 8 }}>
+                Only pick a week if you know the player didn&apos;t play. A zero alone doesn&apos;t prove it.
+              </p>
+            </details>
+          )}
 
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns:
-          "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
-        gap: "15px",
-      }}
-    >
-      {[
-        {
-          title: "🏆 Weekly Record",
-          value: `${headToHead.firstWins}-${headToHead.secondWins}`,
-          detail: `${first.name} wins - ${second.name} wins`,
-        },
-        {
-          title: "🤝 Tied Weeks",
-          value: `${headToHead.ties}`,
-          detail: "Equal actual fantasy scores",
-        },
-        {
-          title: "🔥 Average Winning Margin",
-          value:
-            headToHead.averageWinningMargin !== null
-              ? `${headToHead.averageWinningMargin.toFixed(2)} PTS`
-              : "N/A",
-          detail: "Average margin in decided weeks",
-        },
-        {
-          title: "📊 Total Scoring Advantage",
-          value:
-            `${Math.abs(
-              headToHead.totalDifference
-            ).toFixed(2)} PTS`,
-          detail:
-            headToHead.completedWeeks === 0
-              ? "No comparable actual weeks"
-              : headToHead.totalDifference > 0
-                ? `${first.name} leads`
-                : headToHead.totalDifference < 0
-                  ? `${second.name} leads`
-                  : "Both players are tied",
-        },
-        {
-          title: "🏥 Injury-Adjusted Record",
-          value:
-            `${headToHead.adjustedFirstWins}-${headToHead.adjustedSecondWins}` +
-            (headToHead.adjustedTies > 0
-              ? ` (${headToHead.adjustedTies} ties)`
-              : ""),
-          detail:
-  `${headToHead.adjustedWeeks} comparable weeks • ` +
-  `${headToHead.excludedWeeks} excluded`,
-        },
-        {
-          title: "🔮 Projected Weekly Record",
-          value:
-            `${headToHead.firstProjectedWins}-${headToHead.secondProjectedWins}` +
-            (headToHead.projectedTies > 0
-              ? ` (${headToHead.projectedTies} ties)`
-              : ""),
-          detail:
-            `${headToHead.projectedWeeks} comparable projected weeks`,
-        },
-      ].map((stat) => (
-        <div
-          key={stat.title}
-          style={{
-            backgroundColor: "#0f172a",
-            padding: "20px",
-            borderRadius: "12px",
-            border: "1px solid #334155",
-          }}
-        >
-          <h3
-            style={{
-              fontSize: "16px",
-              color: "#94a3b8",
-              marginBottom: "12px",
-            }}
-          >
-            {stat.title}
-          </h3>
-
-          <p
-            style={{
-              fontSize: "25px",
-              fontWeight: "bold",
-              color: "#22c55e",
-            }}
-          >
-            {stat.value}
-          </p>
-
-          <p
-            style={{
-              fontSize: "13px",
-              color: "#94a3b8",
-              marginTop: "8px",
-            }}
-          >
-            {stat.detail}
-          </p>
+          {error && <p role="alert" style={{ color: "#ef4444", marginTop: 10 }}>{error}</p>}
         </div>
-      ))}
-    </div>
 
-    <p
-      style={{
-        color: "#94a3b8",
-        fontSize: "13px",
-        marginTop: "20px",
-      }}
-    >
-      Actual and projected results are calculated separately.
-      Injury-adjusted records exclude manually confirmed
-      missed weeks. Projected wins are not guaranteed.
-    </p>
-  </section>
-)}
-        </section>
-      )}
-    </main>
+        {first && second && firstStats && secondStats && (
+          <>
+            {/* FACE-OFF HERO */}
+            <div className="cp-panel cp-face">
+              {[
+                { p: first, c: P1, cls: "cp-side" },
+                null,
+                { p: second, c: P2, cls: "cp-side r" },
+              ].map((s, i) =>
+                s === null ? (
+                  <div key="vs" className="cp-vs">VS</div>
+                ) : (
+                  <div key={s.p.id} className={s.cls}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img className="cp-img" style={{ borderColor: s.c, boxShadow: `0 0 16px ${s.c}66` }} src={photo(s.p)} alt={s.p.name} onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")} />
+                    <div>
+                      <div className="cp-name">{s.p.name}</div>
+                      <div className="cp-sub">
+                        {positions[s.p.positionId ?? -1] ?? "—"} · {nflTeams[s.p.nflTeamId ?? -1]?.name ?? "Free Agent"}
+                      </div>
+                      <div className="cp-pts" style={{ color: s.c, textShadow: `0 0 10px ${s.c}aa` }}>
+                        {s.p.seasonPoints !== null ? s.p.seasonPoints.toFixed(1) : "—"}
+                      </div>
+                    </div>
+                  </div>
+                )
+              )}
+            </div>
+
+            {/* TALE OF THE TAPE */}
+            <div className="cp-panel">
+              <h2 style={{ margin: "0 0 6px" }}>📋 Tale of the Tape</h2>
+              {metrics.map((m) => {
+                const a = firstStats[m.key];
+                const b = secondStats[m.key];
+                const aWin = a !== null && b !== null && (m.higher ? a > b : a < b);
+                const bWin = a !== null && b !== null && (m.higher ? b > a : b < a);
+                const av = Math.max(0, a ?? 0);
+                const bv = Math.max(0, b ?? 0);
+                // for "lower is better", flip so the better side gets the bigger bar
+                const share = av + bv === 0 ? 50 : m.higher ? (av / (av + bv)) * 100 : (bv / (av + bv)) * 100;
+                return (
+                  <div key={m.key} className="cp-row">
+                    <div className="cp-val" style={{ color: aWin ? P1 : "#64748b", textShadow: aWin ? `0 0 8px ${P1}` : "none" }}>{format(a)}</div>
+                    <div className="cp-mid">
+                      <div className="cp-lbl">{m.label.replace(" (Missed Weeks Excluded)", " *").replace(" (Std. Dev.)", " (swing)")}</div>
+                      <div className="cp-bar">
+                        <div style={{ width: `${share}%`, background: P1, opacity: aWin ? 1 : 0.35 }} />
+                        <div style={{ width: `${100 - share}%`, background: P2, opacity: bWin ? 1 : 0.35 }} />
+                      </div>
+                    </div>
+                    <div className="cp-val" style={{ textAlign: "right", color: bWin ? P2 : "#64748b", textShadow: bWin ? `0 0 8px ${P2}` : "none" }}>{format(b)}</div>
+                  </div>
+                );
+              })}
+              <p style={{ color: "#64748b", fontSize: 12, marginTop: 10 }}>
+                Glowing number = winner. Lower swing = more consistent. * excludes confirmed missed games.
+              </p>
+              <div className="cp-verdict">
+                {wins1 === wins2
+                  ? `🤝 Dead even: ${wins1}–${wins2}`
+                  : `🏆 ${wins1 > wins2 ? first.name : second.name} wins ${Math.max(wins1, wins2)} of ${wins1 + wins2} categories`}
+              </div>
+            </div>
+
+            {/* WEEKLY CHART (existing) */}
+            <WeeklyComparisonChart first={first} second={second} />
+
+            {/* HEAD-TO-HEAD WEEKS */}
+            {headToHead && (
+              <div className="cp-panel">
+                <h2 style={{ margin: 0 }}>🏆 Week-by-Week Showdown</h2>
+                <p style={{ color: "#94a3b8", fontSize: 14 }}>Weeks where both players scored.</p>
+                <div className="cp-tiles">
+                  {[
+                    { t: "Weekly Record", v: `${headToHead.firstWins}-${headToHead.secondWins}`, d: `${first.name} – ${second.name}` },
+                    { t: "Ties", v: `${headToHead.ties}`, d: "Same score" },
+                    { t: "Avg Win Margin", v: headToHead.averageWinningMargin !== null ? headToHead.averageWinningMargin.toFixed(1) : "—", d: "Points per decided week" },
+                    {
+                      t: "Total Edge",
+                      v: Math.abs(headToHead.totalDifference).toFixed(1),
+                      d: headToHead.completedWeeks === 0 ? "No shared weeks" : headToHead.totalDifference > 0 ? `${first.name} leads` : headToHead.totalDifference < 0 ? `${second.name} leads` : "Tied",
+                    },
+                    { t: "Injury-Adjusted", v: `${headToHead.adjustedFirstWins}-${headToHead.adjustedSecondWins}`, d: `${headToHead.excludedWeeks} week(s) excluded` },
+                    { t: "Projected Rest", v: `${headToHead.firstProjectedWins}-${headToHead.secondProjectedWins}`, d: `${headToHead.projectedWeeks} projected weeks` },
+                  ].map((s) => (
+                    <div key={s.t} className="cp-tile">
+                      <div className="cp-lbl">{s.t}</div>
+                      <div className="cp-tv">{s.v}</div>
+                      <div style={{ fontSize: 12, color: "#64748b" }}>{s.d}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </>
   );
 }
