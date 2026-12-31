@@ -111,7 +111,7 @@ export default function PowerRankingsPage() {
                         className={`pr-move ${move > 0 ? "pr-up" : move < 0 ? "pr-down" : "pr-same"}`}
                         title={`Standings: #${t.rank}`}
                       >
-                        {move > 0 ? `▲${move}` : move < 0 ? `▼${-move}` : "—"} vs standings
+                      {move > 0 ? `▲${move} vs standings` : move < 0 ? `▼${-move} vs standings` : "= Same as standings"}
                       </span>
                     </div>
                     <div className="pr-stats">
