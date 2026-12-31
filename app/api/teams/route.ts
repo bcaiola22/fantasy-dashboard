@@ -58,7 +58,8 @@ export async function GET() {
             .filter(Boolean)
             .join(" ")
             .replace(/\s+/g, " ")
-            .trim() ||
+                        .trim()
+            .replace(/\b\w/g, (c: string) => c.toUpperCase()) ||
           member?.displayName ||
           "Unknown",
       };
