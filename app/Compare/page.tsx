@@ -176,15 +176,8 @@ function WeeklyComparisonChart({
     player.weeklyStats.find((stat) => stat.week === week);
 
   return (
-    <section
-      style={{
-        marginTop: "30px",
-        backgroundColor: "#1e293b",
-        padding: "25px",
-        borderRadius: "15px",
-      }}
-    >
-      <h2>📊 Weekly Scoring Comparison</h2>
+      <section className="cp-panel">
+      <h2 style={{ margin: 0 }}>📊 Weekly Scoring Comparison</h2>
 
       <div
         style={{
@@ -225,7 +218,7 @@ function WeeklyComparisonChart({
           style={{
             display: "flex",
             gap: "12px",
-            minWidth: "1000px",
+            minWidth: "720px",
             alignItems: "flex-end",
           }}
         >

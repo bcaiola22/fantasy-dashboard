@@ -486,3 +486,10 @@ nav > div {
   font-size: 17px;
   color: #e2e8f0;
 }
+/* ===== DROPDOWN LISTS (dark) ===== */
+select option,
+select optgroup {
+  background-color: #0b1220;
+  color: #f8fafc;
+}
+select { color-scheme: dark; }
