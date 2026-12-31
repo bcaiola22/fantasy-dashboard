@@ -15,11 +15,11 @@ type Prop = { gameId: number; side: "home" | "away"; playerId: number; name: str
 type Me = { slug: string; name: string; pin: string };
 type Fut = { teamId: number; team: string; manager: string; prob: number; odds: string };
 
-const card: React.CSSProperties = { background: "#1e293b", border: "1px solid #334155", borderRadius: 12, padding: 16, marginTop: 12 };
+const card: React.CSSProperties = { background: "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.04) 1px, transparent 0) 0 0 / 6px 6px, linear-gradient(180deg, #0b1220, #04070d)", border: "1px solid rgba(34,197,94,0.3)", borderRadius: 12, padding: 16, marginTop: 12, boxShadow: "inset 0 0 30px rgba(0,0,0,0.6)" };
 const h2: React.CSSProperties = { fontSize: 22, fontWeight: 700, margin: "24px 0 0" };
 const input: React.CSSProperties = { background: "#0f172a", color: "white", border: "1px solid #334155", borderRadius: 8, padding: "8px 10px" };
 const goBtn: React.CSSProperties = { background: "#eab308", color: "#0f172a", fontWeight: 800, border: "none", borderRadius: 8, padding: "8px 16px", cursor: "pointer" };
-const smallBtn: React.CSSProperties = { background: "#334155", color: "white", border: "none", borderRadius: 6, padding: "4px 10px", cursor: "pointer" };
+const smallBtn: React.CSSProperties = { background: "linear-gradient(180deg, #0f1a2e, #070b14)", color: "#facc15", border: "1px solid rgba(250,204,21,0.35)", borderRadius: 6, padding: "4px 10px", cursor: "pointer" };
 const td: React.CSSProperties = { padding: "8px 6px" };
 
 function decToAmerican(d: number) {
@@ -192,15 +192,17 @@ export default function GamblersPage() {
           minWidth: 80,
           padding: "6px 4px",
           borderRadius: 8,
-          border: on ? "2px solid #eab308" : "1px solid #334155",
-          background: on ? "rgba(234,179,8,0.15)" : "#0f172a",
+          border: on ? "2px solid #facc15" : "1px solid rgba(148,163,184,0.2)",
+          background: on ? "rgba(250,204,21,0.15)" : "linear-gradient(180deg, #0f1a2e, #070b14)",
+          boxShadow: on ? "0 0 14px rgba(250,204,21,0.45)" : "none",
           color: "white",
           cursor: closed ? "not-allowed" : "pointer",
           opacity: closed ? 0.4 : 1,
+          transition: "all .15s",
         }}
       >
         <div style={{ fontSize: 12, color: "#94a3b8" }}>{top}</div>
-        <div style={{ fontWeight: 700 }}>{odds ?? "—"}</div>
+        <div style={{ fontWeight: 700, fontFamily: '"Rajdhani", sans-serif', fontSize: 17, color: on ? "#facc15" : odds?.startsWith("+") ? "#22c55e" : "#f8fafc" }}>{odds ?? "—"}</div>
       </button>
     );
   };
@@ -209,7 +211,7 @@ export default function GamblersPage() {
     <>
       <NavBar />
       <main style={{ maxWidth: 1100, margin: "0 auto", padding: 16 }}>
-        <h1 style={{ fontSize: 32, fontWeight: 800, margin: "8px 0 0" }}>🎰 Gamblers Anonymous</h1>
+        <h1 style={{ fontSize: 32, fontWeight: 800, margin: "8px 0 0" }}>🎰 PJP BOYS Sportsbook</h1>
         <p style={{ color: "#94a3b8", marginTop: 4 }}>
           The PJP BOYS sportsbook. Play money only: everyone starts with 1,000 PJP Bucks. Odds update live every minute.
         </p>
@@ -219,7 +221,7 @@ export default function GamblersPage() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
               <div>
                 Signed in as <b>{me.name}</b> · 💰{" "}
-                <b style={{ color: "#22c55e" }}>{(myRow?.balance ?? 0).toLocaleString()}</b> PJP Bucks
+                              <b style={{ fontFamily: '"DotGothic16", monospace', fontSize: 30, color: "#facc15", textShadow: "0 0 8px rgba(250,204,21,0.8), 0 0 20px rgba(250,160,21,0.4)", verticalAlign: "middle" }}>{(myRow?.balance ?? 0).toLocaleString()}</b> PJP Bucks
               </div>
               <button onClick={logout} style={smallBtn}>Sign out</button>
             </div>
@@ -297,7 +299,22 @@ export default function GamblersPage() {
             </div>
             <h2 style={h2}>📋 This Week&apos;s Lines</h2>
             {data.markets.length === 0 && <div style={card}>No open matchups right now.</div>}
-            {data.markets.map((m) => (
+            {data.markets.filter((m) => m.status === "final").length > 0 && (
+              <div style={{ ...card, padding: "10px 16px" }}>
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: "#22c55e", marginBottom: 4 }}>FINALS</div>
+                {data.markets.filter((m) => m.status === "final").map((m) => {
+                  const hw = m.home.points >= m.away.points;
+                  return (
+                    <div key={m.gameId} style={{ fontSize: 14, marginTop: 4, color: "#94a3b8" }}>
+                      <b style={{ color: hw ? "#f8fafc" : "#64748b" }}>{m.home.team} {m.home.points.toFixed(2)}</b>
+                      {"  –  "}
+                      <b style={{ color: !hw ? "#f8fafc" : "#64748b" }}>{m.away.team} {m.away.points.toFixed(2)}</b>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {data.markets.filter((m) => m.status !== "final").map((m) => (
               <div key={m.gameId} style={card}>
                 <div
                   style={{
@@ -505,8 +522,8 @@ export default function GamblersPage() {
                 <tr key={r.slug} style={{ borderTop: "1px solid #334155" }}>
                   <td style={td}>{i === 0 ? "👑" : i + 1}</td>
                   <td style={td}>{r.name}</td>
-                  <td style={{ ...td, fontWeight: 700 }}>{r.balance.toLocaleString()}</td>
-                  <td style={td}>{r.won}-{r.lost}</td>
+                                    <td style={{ ...td, fontFamily: '"DotGothic16", monospace', fontSize: 22, color: i === 0 ? "#facc15" : "#e2e8f0", textShadow: i === 0 ? "0 0 8px rgba(250,204,21,0.7)" : "none" }}>{r.balance.toLocaleString()}</td>
+                  <td style={{ ...td, fontWeight: 700, color: r.won > r.lost ? "#22c55e" : r.won < r.lost ? "#ef4444" : "#e2e8f0" }}>{r.won}-{r.lost}</td>
                   <td style={td}>{r.atRisk.toLocaleString()}</td>
                   <td style={td}>{r.biggestHit ? r.biggestHit.toLocaleString() : "—"}</td>
                 </tr>
