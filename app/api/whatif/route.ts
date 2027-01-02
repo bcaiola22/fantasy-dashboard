@@ -55,10 +55,14 @@ export async function GET(request: Request) {
       if (!d) return;
       const games = (d.schedule ?? []).filter((g: { matchupPeriodId: number }) => g.matchupPeriodId === w);
       if (games.length === 0) return;
-      if (games.some((g: { winner?: string }) => !g.winner || g.winner === "UNDECIDED")) return; // not finished
+           const isPlayoff = w > regWeeks;
+      // Regular season: only count a week once every game is final
+      if (!isPlayoff && games.some((g: { winner?: string }) => !g.winner || g.winner === "UNDECIDED")) return;
       const sides = new Map<number, WeekSide>();
       for (const g of games) {
-        if (!g.home) continue;
+                if (!g.home) continue;
+        // Playoffs: skip only the games that aren't final (byes are fine)
+        if (isPlayoff && g.away && (!g.winner || g.winner === "UNDECIDED")) continue;
         const pairs = g.away ? [[g.home, g.away], [g.away, g.home]] : [[g.home, { teamId: -1 }]]; // bye = no opponent
         for (const [me, them] of pairs) {
           const started = new Map<number, number>();
@@ -69,7 +73,7 @@ export async function GET(request: Request) {
           sides.set(me.teamId, { score: me.totalPoints ?? 0, opp: them.teamId, started });
         }
       }
-      weeks.push({ week: w, sides });
+            if (sides.size > 0) weeks.push({ week: w, sides });
     });
 
     // Trades (uses the existing Trades API)
