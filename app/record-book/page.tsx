@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import NavBar from "../Components/NavBar";
 import ThisWeekInHistory from "../Components/ThisWeekInHistory";
 
@@ -96,14 +96,16 @@ type AllTimeData = {
   closestVictory: MarginRecord | null;
 };
 
-const card = (color: string) => ({
-  background:
-    "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.04) 1px, transparent 0) 0 0 / 6px 6px, linear-gradient(180deg, #0b1220, #04070d)",
-  padding: "22px",
-  borderRadius: "16px",
-  border: `1px solid ${color}66`,
-  boxShadow: `inset 0 0 30px rgba(0,0,0,0.6), 0 0 18px ${color}1a`,
-});
+const card = (color: string) =>
+  ({
+    background:
+      "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.04) 1px, transparent 0) 0 0 / 6px 6px, linear-gradient(180deg, #0b1220, #04070d)",
+    padding: "22px",
+    borderRadius: "16px",
+    border: `1px solid ${color}66`,
+    boxShadow: `inset 0 0 30px rgba(0,0,0,0.6), 0 0 18px ${color}1a`,
+    "--c": color,
+  }) as CSSProperties;
 
 export default function RecordBookPage() {
   const [data, setData] = useState<AllTimeData | null>(null);
@@ -258,11 +260,13 @@ export default function RecordBookPage() {
           border-left: 4px solid #facc15;
           padding-left: 12px;
         }
-        .rb div h1 {
-          font-family: 'DotGothic16', monospace;
-          font-size: 40px;
+                .rb div h1 {
+          font-family: 'DotGothic16', monospace !important;
+          font-size: 40px !important;
+          font-weight: 400 !important;
           letter-spacing: 2px;
-          text-shadow: 0 0 14px currentColor;
+          color: var(--c, #facc15) !important;
+          text-shadow: 0 0 14px var(--c, #facc15) !important;
           margin: 8px 0;
         }
         .rb div > h3:first-child {
@@ -313,7 +317,6 @@ export default function RecordBookPage() {
             radial-gradient(circle at 1px 1px, rgba(255,255,255,0.04) 1px, transparent 0) 0 0 / 6px 6px,
             linear-gradient(180deg, #1a1405, #04070d);
           box-shadow: 0 0 22px rgba(250,204,21,0.15), inset 0 0 30px rgba(0,0,0,0.7);
-          clip-path: polygon(0 0, 100% 0, 100% 90%, 50% 100%, 0 90%);
         }
         .rb-banner::before {
           content: "🏆";
