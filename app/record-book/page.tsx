@@ -583,7 +583,8 @@ export default function RecordBookPage() {
               <div style={card("#f97316")}>
                 <h3>🔥 Longest Win Streak</h3>
                 <h1 style={{ color: "#f97316" }}>
-                  {data.trashTalk.longestWinStreak.length} straight
+                  {data.trashTalk.longestWinStreak.length}
+                  <span style={{ fontSize: "20px" }}> STRAIGHT</span>
                 </h1>
                 <p>{data.trashTalk.longestWinStreak.manager}</p>
                 <p style={{ color: "#94a3b8" }}>
@@ -594,7 +595,8 @@ export default function RecordBookPage() {
               <div style={card("#94a3b8")}>
                 <h3>💀 Longest Losing Streak</h3>
                 <h1 style={{ color: "#94a3b8" }}>
-                  {data.trashTalk.longestLosingStreak.length} straight
+                                   {data.trashTalk.longestLosingStreak.length}
+                  <span style={{ fontSize: "20px" }}> STRAIGHT</span>
                 </h1>
                 <p>{data.trashTalk.longestLosingStreak.manager}</p>
                 <p style={{ color: "#94a3b8" }}>
