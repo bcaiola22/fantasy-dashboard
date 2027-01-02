@@ -79,7 +79,9 @@ export default function WhatIfPage() {
   const [noTrades, setNoTrades] = useState(false);
   const [focus, setFocus] = useState<number | null>(null);
   const [assign, setAssign] = useState<Record<number, number>>({});
-
+  const [odds, setOdds] = useState<{ runs: number; rows: { t: Team; titles: number; finals: number; playoffs: number }[] } | null>(null);
+  const [running, setRunning] = useState(false);
+  useEffect(() => setOdds(null), [year, noTrades]);
   useEffect(() => {
     setLoading(true);
       setFocus(null);
@@ -214,6 +216,62 @@ export default function WhatIfPage() {
     const changed = teams.filter((t) => slotOf(t.teamId) !== t.teamId).length;
     return { rows, bracket, changed, teams };
   }, [data, calc, assign, noTrades]);
+  
+  // CHAMPIONSHIP ODDS: replay the season with thousands of random schedule shuffles
+  const runOdds = () => {
+    if (!data || data.error || !data.teams || !calc) return;
+    setRunning(true);
+    setTimeout(() => {
+      const teams = data.teams;
+      const ids = teams.map((t) => t.teamId);
+      const byId = new Map(teams.map((t) => [t.teamId, t]));
+      const sc = (t: Team, w: number) => (noTrades ? t.noTrade[w] : t.scores[w]);
+      const pts = new Map(teams.map((t) => [t.teamId, data.weeks.reduce((s, _, w) => s + (sc(t, w) ?? 0), 0)]));
+      const tally = new Map(ids.map((id) => [id, { titles: 0, finals: 0, playoffs: 0 }]));
+      const RUNS = 10000;
+
+      for (let n = 0; n < RUNS; n++) {
+        const s = [...ids];
+        for (let i = s.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [s[i], s[j]] = [s[j], s[i]];
+        }
+        const slotOf = new Map(ids.map((id, i) => [id, s[i]]));
+        const owner = new Map(ids.map((id, i) => [s[i], byId.get(id)!]));
+
+        const recs = teams.map((t) => {
+          const slot = byId.get(slotOf.get(t.teamId)!)!;
+          const rec = { w: 0, l: 0, t: 0 };
+          for (let w = 0; w < data.weeks.length; w++) {
+            const o = slot.opps[w];
+            const opp = o == null ? undefined : owner.get(o);
+            const a = sc(t, w);
+            const b = opp ? sc(opp, w) : null;
+            if (a == null || b == null) continue;
+            add(rec, a, b);
+          }
+          return { t, rec };
+        });
+
+        recs.sort((a, b) => pct(b.rec) - pct(a.rec) || pts.get(b.t.teamId)! - pts.get(a.t.teamId)!);
+        recs.slice(0, calc.count).forEach((r) => tally.get(r.t.teamId)!.playoffs++);
+        const br = runBracket(recs.map((r) => r.t), calc.count, calc.rounds, data.playoffAvail ?? [], noTrades);
+        for (const g of br.games[br.games.length - 1] ?? []) {
+          if (g.a) tally.get(g.a.teamId)!.finals++;
+          if (g.b) tally.get(g.b.teamId)!.finals++;
+        }
+        if (br.champion) tally.get(br.champion.teamId)!.titles++;
+      }
+
+      setOdds({
+        runs: RUNS,
+        rows: teams
+          .map((t) => ({ t, ...tally.get(t.teamId)! }))
+          .sort((a, b) => b.titles - a.titles || b.finals - a.finals || b.playoffs - a.playoffs),
+      });
+      setRunning(false);
+    }, 30);
+  };
   return (
     <>
       <NavBar />
@@ -279,6 +337,14 @@ export default function WhatIfPage() {
         .wi-assign-row .wi-pick { max-width: 190px; font-size: 13px; }
         .wi-vs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; margin-top: 18px; align-items: stretch; }
         @media (max-width: 700px) { .wi-vs { grid-template-columns: 1fr; } }
+                .wi-bar { height: 10px; background: #1e293b; border-radius: 5px; overflow: hidden; min-width: 120px; }
+        .wi-bar div { height: 100%; background: linear-gradient(90deg,#ca8a04,#facc15); box-shadow: 0 0 8px #facc15; }
+        .wi-run {
+          background: linear-gradient(180deg,#facc15,#ca8a04); color: #0b1220; border: none; border-radius: 8px;
+          padding: 10px 20px; cursor: pointer; font-family: Oswald, sans-serif; font-weight: 700;
+          letter-spacing: 1px; text-transform: uppercase; box-shadow: 0 0 14px rgba(250,204,21,0.35);
+        }
+        .wi-run:disabled { opacity: 0.5; cursor: wait; }
         .wi-pick {
           background: #02050a; color: white; border: 1px solid #475569; border-radius: 8px; padding: 8px 12px; font-size: 15px;
         }
@@ -649,6 +715,63 @@ export default function WhatIfPage() {
                 </p>
               </div>
             )}
+                        {/* CHAMPIONSHIP ODDS */}
+            <div className="wi-panel">
+              <h2 className="wi-h2">🎰 Championship Odds</h2>
+              <p className="wi-sub">
+                Replay the season 10,000 times, each with a random shuffle of schedules. Same weekly scores, different
+                opponents. How often does each team win it all?
+              </p>
+              <button className="wi-run" style={{ marginTop: 12 }} onClick={runOdds} disabled={running}>
+                {running ? "Simulating..." : odds ? "🔁 Run Again" : "▶ Run 10,000 Seasons"}
+              </button>
+
+              {odds && (
+                <div className="wi-scroll">
+                  <table className="wi-table">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Manager</th>
+                        <th>🏆 Titles</th>
+                        <th>Title Odds</th>
+                        <th>Made Final</th>
+                        <th>Made Playoffs</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {odds.rows.map((r, i) => {
+                        const p = (x: number) => (x / odds.runs) * 100;
+                        const realChamp = calc.real.champion?.teamId === r.t.teamId;
+                        return (
+                          <tr key={r.t.teamId}>
+                            <td>{i + 1}</td>
+                            <td style={{ fontWeight: 700 }}>
+                              {r.t.manager} {realChamp && <span title="Real champion">👑</span>}
+                            </td>
+                            <td className="wi-score" style={{ color: "#facc15" }}>{r.titles.toLocaleString()}</td>
+                            <td>
+                              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                <div className="wi-bar" style={{ flex: 1 }}>
+                                  <div style={{ width: `${p(r.titles)}%` }} />
+                                </div>
+                                <b style={{ minWidth: 52, textAlign: "right" }}>{p(r.titles).toFixed(1)}%</b>
+                              </div>
+                            </td>
+                            <td>{p(r.finals).toFixed(1)}%</td>
+                            <td>{p(r.playoffs).toFixed(1)}%</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  <p style={{ color: "#64748b", fontSize: 13, marginTop: 10 }}>
+                    👑 = the real champion. A low title % for the real champ means they got a lucky schedule. A high % for
+                    someone who didn&apos;t win means they got robbed. Results shift slightly each run.
+                  </p>
+                </div>
+              )}
+            </div>
             <p style={{ color: "#64748b", fontSize: 13, marginTop: 16 }}>
               <b>Without Trades</b> removes the points each team got from players it traded for, and gives back the points
               its traded-away players scored as starters for their new team. It assumes those players would have been
