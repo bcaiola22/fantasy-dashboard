@@ -5,14 +5,61 @@ import NavBar from "../Components/NavBar";
 
 type Team = {
   teamId: number;
+  seed: number | null;
+  pScores: (number | null)[];
+  pNoTrade: (number | null)[];
   team: string;
   manager: string;
   scores: (number | null)[];
   noTrade: (number | null)[];
   opps: (number | null)[];
 };
-type Data = { year: number; weeks: number[]; tradesOk: boolean; tradeCount: number; teams: Team[]; error?: string };
+type Data = { year: number; weeks: number[]; rounds: number; playoffTeams: number; playoffAvail: boolean[]; tradesOk: boolean; tradeCount: number; teams: Team[]; error?: string };
 type Rec = { w: number; l: number; t: number };
+type Game = { a: Team | null; b: Team | null; sa: number | null; sb: number | null; seedA: number; seedB: number; winner: Team | null };
+
+// Standard bracket order, e.g. 8 -> [1,8,4,5,2,7,3,6]. Seeds past the playoff count are byes.
+function bracketOrder(size: number) {
+  let order = [1];
+  while (order.length < size) {
+    const n = order.length * 2;
+    order = order.flatMap((s) => [s, n + 1 - s]);
+  }
+  return order;
+}
+
+function runBracket(seeded: Team[], count: number, rounds: number, avail: boolean[], nt: boolean) {
+  const size = 2 ** rounds;
+  const seedOf = new Map(seeded.map((t, i) => [t.teamId, i + 1]));
+  let slots: (Team | null)[] = bracketOrder(size).map((s) => (s <= count ? seeded[s - 1] ?? null : null));
+  const games: Game[][] = [];
+  let finished = true;
+  for (let r = 0; r < rounds; r++) {
+    const round: Game[] = [];
+    const next: (Team | null)[] = [];
+    for (let i = 0; i < slots.length; i += 2) {
+      const a = slots[i];
+      const b = slots[i + 1];
+      const pick = (t: Team | null) => (t ? (nt ? t.pNoTrade[r] : t.pScores[r]) : null);
+      const sa = pick(a);
+      const sb = pick(b);
+      let winner: Team | null = null;
+      if (a && !b) winner = a; // bye
+      else if (b && !a) winner = b;
+      else if (a && b && avail[r]) {
+        if (sa == null && sb == null) winner = null;
+        else if (sb == null || (sa != null && sa >= sb)) winner = a;
+        else winner = b;
+      }
+      if (a && b && !winner) finished = false;
+      if (a && b) round.push({ a, b, sa, sb, seedA: seedOf.get(a.teamId) ?? 0, seedB: seedOf.get(b.teamId) ?? 0, winner });
+      next.push(winner);
+    }
+    games.push(round);
+    slots = next;
+  }
+  return { games, champion: finished ? slots[0] : null };
+}
 
 const YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019];
 const initials = (s: string) => s.split(" ").map((x) => x[0]).join("").slice(0, 3).toUpperCase();
@@ -88,7 +135,24 @@ export default function WhatIfPage() {
     });
 
     rows.sort((a, b) => pct(b.allPlay) - pct(a.allPlay) || b.pts - a.pts);
-    return { rows, teams };
+    // Put schedule columns in the same order as the rows, so the gold line is a true diagonal
+    const order = rows.map((r) => teams.indexOf(r.t));
+    for (const r of rows) r.swaps = order.map((i) => r.swaps[i]);
+    const cols = rows.map((r) => r.t);
+
+    // PLAYOFFS
+    const count = Math.min(data.playoffTeams || 6, teams.length);
+    const rounds = data.rounds || 3;
+    const avail = data.playoffAvail ?? [];
+    const standingSeeds =
+      !noTrades && teams.every((t) => t.seed)
+        ? [...teams].sort((a, b) => (a.seed ?? 99) - (b.seed ?? 99))
+        : [...rows].sort((a, b) => pct(b.actual) - pct(a.actual) || b.pts - a.pts).map((r) => r.t);
+    const allPlaySeeds = rows.map((r) => r.t);
+    const real = runBracket(standingSeeds, count, rounds, avail, noTrades);
+    const truth = runBracket(allPlaySeeds, count, rounds, avail, noTrades);
+
+    return { rows, teams: cols, count, rounds, real, truth };
   }, [data, noTrades]);
 
   const podium = calc?.rows.slice(0, 3) ?? [];
@@ -138,6 +202,18 @@ export default function WhatIfPage() {
         .wi-grid td:first-child, .wi-grid th:first-child { text-align: left !important; font-family: Rajdhani, sans-serif; white-space: nowrap; }
         .wi-cell { border-radius: 6px; padding: 4px 2px; }
         .wi-row-on td { background: rgba(250,204,21,0.1) !important; }
+        .wi-brackets { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-top: 16px; }
+        .wi-bracket { background: #02050a; border: 1px solid #334155; border-radius: 12px; padding: 16px; }
+        .wi-champ { border: 1px solid #facc15; border-radius: 10px; padding: 12px; text-align: center; box-shadow: 0 0 18px rgba(250,204,21,0.25); }
+        .wi-champ.tbd { border-color: #475569; box-shadow: none; }
+        .wi-game { border: 1px solid #1e293b; border-radius: 8px; margin-top: 6px; overflow: hidden; }
+        .wi-side { display: flex; justify-content: space-between; padding: 6px 10px; }
+        .wi-side + .wi-side { border-top: 1px solid #1e293b; }
+        .wi-side.won { background: rgba(34,197,94,0.12); font-weight: 700; }
+        .wi-side.won .wi-score { color: #22c55e; }
+        .wi-side.lost { color: #64748b; }
+        .wi-seed { display: inline-block; min-width: 22px; color: #facc15; font-family: "DotGothic16", monospace; }
+        .wi-score { font-family: "DotGothic16", monospace; }
         .wi-pick {
           background: #02050a; color: white; border: 1px solid #475569; border-radius: 8px; padding: 8px 12px; font-size: 15px;
         }
@@ -180,7 +256,7 @@ export default function WhatIfPage() {
           <>
             {/* TRUE CHAMPION */}
             <div className="wi-panel">
-              <h2 className="wi-h2">👑 The True Champion</h2>
+              <h2 className="wi-h2">👑 The True Regular Season</h2>
               <p className="wi-sub">
                 Every team plays every other team, every week. No lucky matchups, no bad breaks.
               </p>
@@ -236,6 +312,58 @@ export default function WhatIfPage() {
               <p style={{ color: "#64748b", fontSize: 13, marginTop: 10 }}>
                 <b>Luck</b> = actual wins minus the wins a team &quot;should&quot; have had based on its all-play win %.
                 <b> Trade Effect</b> = how many more (or fewer) wins a team got because of its trades.
+              </p>
+            </div>
+
+            {/* PLAYOFFS */}
+            <div className="wi-panel">
+              <h2 className="wi-h2">🏆 The Playoffs, Replayed</h2>
+              <p className="wi-sub">
+                Top {calc.count} make it. Each bracket uses the real playoff-week scores, so only the seeding changes.
+              </p>
+              <div className="wi-brackets">
+                {[
+                  { title: "📋 Real Standings Bracket", note: noTrades ? "Seeded by the no-trade records" : "Seeded like it really happened", b: calc.real },
+                  { title: "👑 True Champion Bracket", note: "Seeded by all-play record", b: calc.truth },
+                ].map((x) => (
+                  <div key={x.title} className="wi-bracket">
+                    <div className="wi-name" style={{ fontSize: 18 }}>{x.title}</div>
+                    <div className="wi-lbl" style={{ marginBottom: 10 }}>{x.note}</div>
+                    <div className={`wi-champ${x.b.champion ? "" : " tbd"}`}>
+                      <div className="wi-lbl">Champion</div>
+                      <div className="wi-led" style={{ fontSize: 24 }}>
+                        {x.b.champion ? `🏆 ${x.b.champion.manager}` : "TO BE DECIDED"}
+                      </div>
+                    </div>
+                    {x.b.games.map((round, r) => (
+                      <div key={r} style={{ marginTop: 12 }}>
+                        <div className="wi-lbl" style={{ color: "#facc15" }}>
+                          {r === calc.rounds - 1 ? "Championship" : r === calc.rounds - 2 ? "Semifinals" : `Round ${r + 1}`}
+                        </div>
+                        {round.map((g, i) => (
+                          <div key={i} className="wi-game">
+                            {[
+                              { t: g.a, s: g.sa, seed: g.seedA },
+                              { t: g.b, s: g.sb, seed: g.seedB },
+                            ].map((side, k) => {
+                              const won = g.winner && side.t && g.winner.teamId === side.t.teamId;
+                              return (
+                                <div key={k} className={`wi-side${won ? " won" : g.winner ? " lost" : ""}`}>
+                                  <span><b className="wi-seed">{side.seed}</b> {side.t?.manager}</span>
+                                  <span className="wi-score">{side.s == null ? "–" : side.s.toFixed(1)}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <p style={{ color: "#64748b", fontSize: 13, marginTop: 10 }}>
+                Teams that really missed the playoffs use their consolation-game score that week. &quot;–&quot; means ESPN has
+                no score for that team that week, so they lose. Top seeds get byes when the bracket isn&apos;t full.
               </p>
             </div>
 
@@ -332,7 +460,7 @@ export default function WhatIfPage() {
             <p style={{ color: "#64748b", fontSize: 13, marginTop: 16 }}>
               <b>Without Trades</b> removes the points each team got from players it traded for, and gives back the points
               its traded-away players scored as starters for their new team. It assumes those players would have been
-              started the same weeks. Regular season only.
+              started the same weeks.
             </p>
           </>
         )}

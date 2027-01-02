@@ -28,20 +28,23 @@ export async function GET(request: Request) {
   try {
     const info = await get("view=mSettings&view=mTeam");
     const regWeeks: number = info.settings?.scheduleSettings?.matchupPeriodCount ?? 14;
+    const playoffTeams: number = info.settings?.scheduleSettings?.playoffTeamCount ?? 6;
+    const rounds = Math.max(1, Math.ceil(Math.log2(playoffTeams)));
 
     // Manager names
     const members = new Map<string, string>();
     for (const m of info.members ?? []) {
       members.set(m.id, clean(`${m.firstName ?? ""} ${m.lastName ?? ""}`));
     }
-    const teams = (info.teams ?? []).map((t: { id: number; name?: string; location?: string; nickname?: string; owners?: string[]; primaryOwner?: string }) => ({
+    const teams = (info.teams ?? []).map((t: { id: number; name?: string; location?: string; nickname?: string; owners?: string[]; primaryOwner?: string; playoffSeed?: number }) => ({
       teamId: t.id,
+      seed: t.playoffSeed ?? null,
       team: clean(t.name ?? `${t.location ?? ""} ${t.nickname ?? ""}`),
       manager: members.get(t.primaryOwner ?? t.owners?.[0] ?? "") ?? clean(t.name ?? ""),
     }));
 
-    // Every regular-season week, with starting lineups
-    const weekNums = Array.from({ length: regWeeks }, (_, i) => i + 1);
+    // Every regular-season + playoff week, with starting lineups
+    const weekNums = Array.from({ length: regWeeks + rounds }, (_, i) => i + 1);
     const weekData = await Promise.all(
       weekNums.map((w) => get(`view=mMatchup&view=mMatchupScore&scoringPeriodId=${w}`).catch(() => null))
     );
@@ -55,8 +58,9 @@ export async function GET(request: Request) {
       if (games.some((g: { winner?: string }) => !g.winner || g.winner === "UNDECIDED")) return; // not finished
       const sides = new Map<number, WeekSide>();
       for (const g of games) {
-        if (!g.home || !g.away) continue; // skip byes
-        for (const [me, them] of [[g.home, g.away], [g.away, g.home]]) {
+        if (!g.home) continue;
+        const pairs = g.away ? [[g.home, g.away], [g.away, g.home]] : [[g.home, { teamId: -1 }]]; // bye = no opponent
+        for (const [me, them] of pairs) {
           const started = new Map<number, number>();
           for (const e of me.rosterForCurrentScoringPeriod?.entries ?? []) {
             if (e.lineupSlotId === 20 || e.lineupSlotId === 21) continue; // bench / IR
@@ -84,37 +88,54 @@ export async function GET(request: Request) {
 
     // "No trades" score: remove points from players a team got in a trade,
     // and give back points its traded-away players scored as starters for the other team.
-    const result = teams.map((t: { teamId: number; team: string; manager: string }) => {
+    const regular = weeks.filter((w) => w.week <= regWeeks);
+    const playoffAvail = Array.from({ length: rounds }, (_, r) => weeks.some((w) => w.week === regWeeks + 1 + r));
+
+    const adjusted = (teamId: number, wk: { week: number; sides: Map<number, WeekSide> }) => {
+      const s = wk.sides.get(teamId);
+      if (!s) return null;
+      let adj = s.score;
+      for (const tr of trades) {
+        if (wk.week < tr.week) continue;
+        const mine = tr.sides.find((x) => x.teamId === teamId);
+        const other = tr.sides.find((x) => x.teamId !== teamId);
+        if (!mine || !other) continue;
+        for (const p of mine.received) adj -= s.started.get(p.playerId) ?? 0;
+        const otherWeek = wk.sides.get(other.teamId);
+        for (const p of other.received) adj += otherWeek?.started.get(p.playerId) ?? 0;
+      }
+      return { real: Math.round(s.score * 100) / 100, adj: Math.round(adj * 100) / 100, opp: s.opp };
+    };
+
+    const result = teams.map((t: { teamId: number; seed: number | null; team: string; manager: string }) => {
       const scores: (number | null)[] = [];
       const noTrade: (number | null)[] = [];
       const opps: (number | null)[] = [];
-      for (const wk of weeks) {
-        const s = wk.sides.get(t.teamId);
-        if (!s) {
+      for (const wk of regular) {
+        const a = adjusted(t.teamId, wk);
+        if (!a) {
           scores.push(null);
           noTrade.push(null);
           opps.push(null);
           continue;
         }
-        let adj = s.score;
-        for (const tr of trades) {
-          if (wk.week < tr.week) continue;
-          const mine = tr.sides.find((x) => x.teamId === t.teamId);
-          const other = tr.sides.find((x) => x.teamId !== t.teamId);
-          if (!mine || !other) continue;
-          for (const p of mine.received) adj -= s.started.get(p.playerId) ?? 0;
-          const otherWeek = wk.sides.get(other.teamId);
-          for (const p of other.received) adj += otherWeek?.started.get(p.playerId) ?? 0;
-        }
-        scores.push(Math.round(s.score * 100) / 100);
-        noTrade.push(Math.round(adj * 100) / 100);
-        opps.push(s.opp);
+        scores.push(a.real);
+        noTrade.push(a.adj);
+        opps.push(a.opp);
       }
-      return { ...t, scores, noTrade, opps };
+      const pScores: (number | null)[] = [];
+      const pNoTrade: (number | null)[] = [];
+      for (let rd = 0; rd < rounds; rd++) {
+        const wk = weeks.find((w) => w.week === regWeeks + 1 + rd);
+        const a = wk ? adjusted(t.teamId, wk) : null;
+        pScores.push(a ? a.real : null);
+        pNoTrade.push(a ? a.adj : null);
+      }
+      return { ...t, scores, noTrade, opps, pScores, pNoTrade };
     });
 
     return Response.json(
-      { year, weeks: weeks.map((w) => w.week), tradesOk, tradeCount: trades.length, teams: result },
+      { year, weeks: regular.map((w) => w.week), playoffTeams, rounds, playoffAvail, tradesOk, tradeCount: trades.length, teams: result },
       { headers: { "Cache-Control": "private, no-store" } }
     );
   } catch (e) {
