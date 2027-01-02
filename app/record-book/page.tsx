@@ -97,10 +97,12 @@ type AllTimeData = {
 };
 
 const card = (color: string) => ({
-  backgroundColor: "#1e293b",
-  padding: "25px",
-  borderRadius: "15px",
-  border: `1px solid ${color}`,
+  background:
+    "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.04) 1px, transparent 0) 0 0 / 6px 6px, linear-gradient(180deg, #0b1220, #04070d)",
+  padding: "22px",
+  borderRadius: "16px",
+  border: `1px solid ${color}66`,
+  boxShadow: `inset 0 0 30px rgba(0,0,0,0.6), 0 0 18px ${color}1a`,
 });
 
 export default function RecordBookPage() {
@@ -225,29 +227,127 @@ export default function RecordBookPage() {
     }
   };
 
-  const shareButton = {
-    backgroundColor: "#334155",
-    color: "white",
-    border: "1px solid #475569",
-    borderRadius: "8px",
+   const shareButton = {
+    background: "#04070d",
+    color: "#facc15",
+    border: "1px solid rgba(250,204,21,0.5)",
+    borderRadius: "10px",
     padding: "10px 14px",
-    fontSize: "15px",
+    fontSize: "14px",
+    fontFamily: "'Oswald', sans-serif",
+    letterSpacing: "2px",
+    textTransform: "uppercase" as const,
     cursor: "pointer",
   };
 
   const selectStyle = {
-    backgroundColor: "#0f172a",
-    color: "white",
-    border: "1px solid #475569",
-    borderRadius: "8px",
-    padding: "10px 12px",
+    backgroundColor: "#04070d",
+    color: "#f8fafc",
+    border: "1px solid rgba(250,204,21,0.45)",
+    borderRadius: "10px",
+    padding: "10px 14px",
     fontSize: "16px",
+    minWidth: "200px",
   };
   return (
     <>
       <NavBar />
 
-      <main style={{ padding: "30px", maxWidth: "1200px", margin: "auto" }}>
+      <style>{`
+        .rb > h2 {
+          border-left: 4px solid #facc15;
+          padding-left: 12px;
+        }
+        .rb div h1 {
+          font-family: 'DotGothic16', monospace;
+          font-size: 40px;
+          letter-spacing: 2px;
+          text-shadow: 0 0 14px currentColor;
+          margin: 8px 0;
+        }
+        .rb div > h3:first-child {
+          font-family: 'Oswald', sans-serif;
+          font-size: 14px;
+          letter-spacing: 3px;
+          text-transform: uppercase;
+          color: #94a3b8;
+          margin: 0;
+        }
+        .rb table {
+          background:
+            radial-gradient(circle at 1px 1px, rgba(255,255,255,0.04) 1px, transparent 0) 0 0 / 6px 6px,
+            linear-gradient(180deg, #0b1220, #04070d) !important;
+          border: 1px solid rgba(250,204,21,0.3);
+          border-radius: 14px;
+          border-collapse: separate !important;
+          border-spacing: 0;
+          overflow: hidden;
+        }
+        .rb th {
+          font-family: 'Oswald', sans-serif;
+          font-size: 12px;
+          letter-spacing: 2px;
+          text-transform: uppercase;
+          color: #facc15;
+          background: rgba(250,204,21,0.06);
+          border-bottom: 1px solid rgba(250,204,21,0.3);
+        }
+        .rb tbody tr { border-top: none !important; }
+        .rb tbody td { border-top: 1px solid #1e293b; }
+        .rb tbody tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+        .rb tbody tr:hover { background: rgba(250,204,21,0.06); }
+        .rb-banners {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+          gap: 15px;
+          margin-top: 15px;
+        }
+        .rb-banner {
+          position: relative;
+          overflow: hidden;
+          text-align: center;
+          padding: 24px 16px 20px;
+          border-radius: 14px;
+          border: 2px solid #facc15;
+          background:
+            radial-gradient(circle at 1px 1px, rgba(255,255,255,0.04) 1px, transparent 0) 0 0 / 6px 6px,
+            linear-gradient(180deg, #1a1405, #04070d);
+          box-shadow: 0 0 22px rgba(250,204,21,0.15), inset 0 0 30px rgba(0,0,0,0.7);
+          clip-path: polygon(0 0, 100% 0, 100% 90%, 50% 100%, 0 90%);
+        }
+        .rb-banner::before {
+          content: "🏆";
+          position: absolute;
+          font-size: 130px;
+          opacity: 0.07;
+          left: 50%;
+          top: 45%;
+          transform: translate(-50%, -50%);
+          pointer-events: none;
+        }
+        .rb-year {
+          font-family: 'DotGothic16', monospace;
+          font-size: 34px;
+          color: #facc15;
+          letter-spacing: 3px;
+          text-shadow: 0 0 14px rgba(250,204,21,0.8);
+        }
+        .rb-team {
+          font-family: 'Oswald', sans-serif;
+          font-size: 19px;
+          text-transform: uppercase;
+          color: #f8fafc;
+          margin-top: 6px;
+        }
+        .rb-score {
+          font-family: 'DotGothic16', monospace;
+          color: #22c55e;
+          margin-top: 8px;
+          padding-bottom: 14px;
+        }
+      `}</style>
+
+      <main className="rb" style={{ padding: "30px", maxWidth: "1200px", margin: "auto" }}>
         <h1>📖 PJP BOYS All-Time Record Book</h1>
         <p style={{ color: "#94a3b8" }}>
           {data
@@ -261,36 +361,17 @@ export default function RecordBookPage() {
         {data && (
           <>
             {/* Championship Banners */}
-            <h2 style={{ marginTop: "35px" }}>🏆 Championship Banners</h2>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 250px), 1fr))",
-                gap: "15px",
-                marginTop: "15px",
-              }}
-            >
+                        <h2 style={{ marginTop: "35px" }}>🏆 Championship Banners</h2>
+            <div className="rb-banners">
               {data.champions.map((c) => (
-                <div
-                  key={c.year}
-                  style={{
-                    background: "linear-gradient(135deg, #78350f, #1e293b)",
-                    border: "2px solid #facc15",
-                    borderRadius: "15px",
-                    padding: "20px",
-                    textAlign: "center",
-                  }}
-                >
-                  <p style={{ color: "#facc15", fontWeight: "bold", fontSize: "22px" }}>
-                    {c.year}
-                  </p>
-                  <h3 style={{ marginTop: "8px" }}>{c.team}</h3>
-                  <p style={{ color: "#cbd5e1" }}>{c.manager}</p>
-                  <p style={{ color: "#94a3b8", marginTop: "8px", fontSize: "14px" }}>
-                    def. {c.runnerUp}
-                    <br />
-                    {c.score}
-                  </p>
+                <div key={c.year} className="rb-banner">
+                  <div className="rb-year">{c.year}</div>
+                  <div className="rb-team">{c.team.trim()}</div>
+                  <div style={{ color: "#cbd5e1" }}>{c.manager}</div>
+                  <div style={{ color: "#94a3b8", fontSize: "14px", marginTop: "8px" }}>
+                    def. {c.runnerUp.trim()}
+                  </div>
+                  <div className="rb-score">{c.score}</div>
                 </div>
               ))}
             </div>
