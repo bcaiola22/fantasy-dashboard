@@ -8,6 +8,10 @@ type Team = {
   seed: number | null;
   pScores: (number | null)[];
   pNoTrade: (number | null)[];
+  best?: (number | null)[];
+  bestNoTrade?: (number | null)[];
+  pBest?: (number | null)[];
+  pBestNoTrade?: (number | null)[];
   team: string;
   manager: string;
   scores: (number | null)[];
@@ -74,14 +78,41 @@ function add(r: Rec, a: number, b: number) {
 
 export default function WhatIfPage() {
   const [year, setYear] = useState(2025);
-  const [data, setData] = useState<Data | null>(null);
+    const [raw, setData] = useState<Data | null>(null);
+  const [perfect, setPerfect] = useState(false);
+  // Perfect Lineups mode: swap every score for the best-possible-lineup score
+  const data = useMemo(() => {
+    if (!raw || raw.error || !raw.teams || !perfect) return raw;
+    return {
+      ...raw,
+      teams: raw.teams.map((t) => ({
+        ...t,
+        scores: t.best ?? t.scores,
+        noTrade: t.bestNoTrade ?? t.noTrade,
+        pScores: t.pBest ?? t.pScores,
+        pNoTrade: t.pBestNoTrade ?? t.pNoTrade,
+      })),
+    };
+  }, [raw, perfect]);
   const [loading, setLoading] = useState(true);
   const [noTrades, setNoTrades] = useState(false);
   const [focus, setFocus] = useState<number | null>(null);
   const [assign, setAssign] = useState<Record<number, number>>({});
   const [odds, setOdds] = useState<{ runs: number; rows: { t: Team; titles: number; finals: number; playoffs: number }[] } | null>(null);
   const [running, setRunning] = useState(false);
-  useEffect(() => setOdds(null), [year, noTrades]);
+    useEffect(() => setOdds(null), [year, noTrades, perfect]);
+
+  const iq = useMemo(() => {
+    if (!raw || raw.error || !raw.teams) return [];
+    const sum = (a?: (number | null)[]) => (a ?? []).reduce<number>((s, x) => s + (x ?? 0), 0);
+    return raw.teams
+      .map((t) => {
+        const real = sum(noTrades ? t.noTrade : t.scores);
+        const best = sum(noTrades ? t.bestNoTrade : t.best);
+        return { t, real, best, left: best - real, eff: best ? real / best : 0 };
+      })
+      .sort((a, b) => b.eff - a.eff);
+  }, [raw, noTrades]);
   useEffect(() => {
     setLoading(true);
       setFocus(null);
@@ -368,7 +399,11 @@ export default function WhatIfPage() {
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginTop: 16 }}>
           <div className="wi-switch">
             <button className={!noTrades ? "on" : ""} onClick={() => setNoTrades(false)}>With Trades</button>
-            <button className={noTrades ? "on" : ""} onClick={() => setNoTrades(true)}>Without Trades</button>
+                        <button className={noTrades ? "on" : ""} onClick={() => setNoTrades(true)}>Without Trades</button>
+          </div>
+          <div className="wi-switch">
+            <button className={!perfect ? "on" : ""} onClick={() => setPerfect(false)}>Real Lineups</button>
+            <button className={perfect ? "on" : ""} onClick={() => setPerfect(true)}>🧠 Perfect Lineups</button>
           </div>
           {data && !data.error && (
             <span style={{ color: "#94a3b8", fontSize: 14 }}>
@@ -445,7 +480,50 @@ export default function WhatIfPage() {
                 <b> Trade Effect</b> = how many more (or fewer) wins a team got because of its trades.
               </p>
             </div>
-
+            {/* LINEUP IQ */}
+            <div className="wi-panel">
+              <h2 className="wi-h2">🧠 Lineup IQ</h2>
+              <p className="wi-sub">
+                How close each manager came to starting their best possible lineup every week (regular season
+                {noTrades ? ", no-trade rosters" : ""}).
+                {perfect && <b style={{ color: "#facc15" }}> Perfect Lineups is ON: everything on this page uses the best lineups.</b>}
+              </p>
+              <div className="wi-scroll">
+                <table className="wi-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Manager</th>
+                      <th>Scored</th>
+                      <th>Perfect</th>
+                      <th>Left on Bench</th>
+                      <th>Efficiency</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {iq.map((r, i) => (
+                      <tr key={r.t.teamId}>
+                        <td>{i + 1}</td>
+                        <td style={{ fontWeight: 700 }}>
+                          {r.t.manager} {i === 0 ? "🧠" : i === iq.length - 1 ? "🤡" : ""}
+                        </td>
+                        <td>{r.real.toFixed(1)}</td>
+                        <td style={{ color: "#facc15" }}>{r.best.toFixed(1)}</td>
+                        <td style={{ color: "#ef4444", fontWeight: 700 }}>-{r.left.toFixed(1)}</td>
+                        <td>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <div className="wi-bar" style={{ flex: 1 }}>
+                              <div style={{ width: `${r.eff * 100}%` }} />
+                            </div>
+                            <b style={{ minWidth: 52, textAlign: "right" }}>{(r.eff * 100).toFixed(1)}%</b>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
             {/* PLAYOFFS */}
             <div className="wi-panel">
               <h2 className="wi-h2">🏆 The Playoffs, Replayed</h2>
