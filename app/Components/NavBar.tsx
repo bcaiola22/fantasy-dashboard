@@ -14,6 +14,7 @@ const LINKS = [
   { href: "/draft-history", label: "📋 Draft Info" },
   { href: "/waivers", label: "🧲 Waivers" },
     { href: "/trades", label: "🔄 Trades" },
+      { href: "/what-if", label: "🔮 What If" },
   { href: "/manager", label: "👤 Managers" },
     { href: "/gamblers", label: "🎰 Sportsbook" },
     { href: "/rules", label: "⚖️ Rules" },
