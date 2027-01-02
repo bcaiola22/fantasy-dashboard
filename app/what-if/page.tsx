@@ -78,10 +78,12 @@ export default function WhatIfPage() {
   const [loading, setLoading] = useState(true);
   const [noTrades, setNoTrades] = useState(false);
   const [focus, setFocus] = useState<number | null>(null);
+  const [assign, setAssign] = useState<Record<number, number>>({});
 
   useEffect(() => {
     setLoading(true);
-    setFocus(null);
+      setFocus(null);
+    setAssign({});
     fetch(`/api/whatif?year=${year}`)
       .then((r) => r.json())
       .then(setData)
@@ -158,6 +160,60 @@ export default function WhatIfPage() {
   const podium = calc?.rows.slice(0, 3) ?? [];
   const focusRow = calc?.rows.find((r) => r.t.teamId === focus) ?? null;
 
+  // SCHEDULE SHUFFLER: team -> whose schedule it plays
+  const pickSchedule = (teamId: number, slotId: number) => {
+    setAssign((prev) => {
+      const next: Record<number, number> = {};
+      for (const t of data?.teams ?? []) next[t.teamId] = prev[t.teamId] ?? t.teamId;
+      const holder = Object.keys(next).map(Number).find((id) => next[id] === slotId);
+      const mine = next[teamId];
+      next[teamId] = slotId;
+      if (holder != null && holder !== teamId) next[holder] = mine; // swap, never share
+      return next;
+    });
+  };
+
+  const shuffle = () => {
+    if (!data?.teams) return;
+    const ids = data.teams.map((t) => t.teamId);
+    const s = [...ids];
+    for (let i = s.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [s[i], s[j]] = [s[j], s[i]];
+    }
+    setAssign(Object.fromEntries(ids.map((id, i) => [id, s[i]])) as Record<number, number>);
+  };
+
+  const sim = useMemo(() => {
+    if (!data || data.error || !data.teams || !calc) return null;
+    const teams = data.teams;
+    const byId = new Map(teams.map((t) => [t.teamId, t]));
+    const slotOf = (id: number) => assign[id] ?? id;
+    const owner = new Map(teams.map((t) => [slotOf(t.teamId), t]));
+    const sc = (t: Team, w: number) => (noTrades ? t.noTrade[w] : t.scores[w]);
+
+    const rows = teams.map((t) => {
+      const slot = byId.get(slotOf(t.teamId)) ?? t;
+      const rec = { w: 0, l: 0, t: 0 };
+      let pts = 0;
+      for (let w = 0; w < data.weeks.length; w++) {
+        const a = sc(t, w);
+        if (a != null) pts += a;
+        const oppSlot = slot.opps[w];
+        const opp = oppSlot == null ? undefined : owner.get(oppSlot);
+        const b = opp ? sc(opp, w) : null;
+        if (a == null || b == null) continue;
+        add(rec, a, b);
+      }
+      const realRow = calc.rows.find((x) => x.t.teamId === t.teamId);
+      return { t, slot, rec, pts, real: realRow?.actual ?? rec };
+    });
+
+    rows.sort((a, b) => pct(b.rec) - pct(a.rec) || b.pts - a.pts);
+    const bracket = runBracket(rows.map((r) => r.t), calc.count, calc.rounds, data.playoffAvail ?? [], noTrades);
+    const changed = teams.filter((t) => slotOf(t.teamId) !== t.teamId).length;
+    return { rows, bracket, changed, teams };
+  }, [data, calc, assign, noTrades]);
   return (
     <>
       <NavBar />
@@ -214,6 +270,15 @@ export default function WhatIfPage() {
         .wi-side.lost { color: #64748b; }
         .wi-seed { display: inline-block; min-width: 22px; color: #facc15; font-family: "DotGothic16", monospace; }
         .wi-score { font-family: "DotGothic16", monospace; }
+                .wi-assign { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-top: 14px; }
+        .wi-assign-row {
+          display: flex; justify-content: space-between; align-items: center; gap: 8px;
+          background: #02050a; border: 1px solid #1e293b; border-radius: 10px; padding: 8px 10px;
+        }
+        .wi-assign-row.moved { border-color: #facc15; box-shadow: 0 0 10px rgba(250,204,21,0.2); }
+        .wi-assign-row .wi-pick { max-width: 190px; font-size: 13px; }
+        .wi-vs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; margin-top: 18px; align-items: stretch; }
+        @media (max-width: 700px) { .wi-vs { grid-template-columns: 1fr; } }
         .wi-pick {
           background: #02050a; color: white; border: 1px solid #475569; border-radius: 8px; padding: 8px 12px; font-size: 15px;
         }
@@ -456,7 +521,134 @@ export default function WhatIfPage() {
                 schedule&apos;s owner instead. Hover a column header to see the name.
               </p>
             </div>
+            {/* SCHEDULE SHUFFLER */}
+            {sim && (
+              <div className="wi-panel">
+                <h2 className="wi-h2">🎛️ Schedule Shuffler</h2>
+                <p className="wi-sub">
+                  Give any team any schedule. Picking a schedule someone already has swaps the two teams. The whole
+                  season and playoffs replay instantly.
+                </p>
 
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 12 }}>
+                  <button className="wi-year" onClick={shuffle}>🎲 Shuffle All</button>
+                  <button className="wi-year" onClick={() => setAssign({})}>↺ Reset</button>
+                  <span style={{ color: "#94a3b8" }}>
+                    {sim.changed} team{sim.changed === 1 ? "" : "s"} on a new schedule
+                  </span>
+                </div>
+
+                <div className="wi-assign">
+                  {calc.rows.map(({ t }) => {
+                    const mine = assign[t.teamId] ?? t.teamId;
+                    return (
+                      <label key={t.teamId} className={`wi-assign-row${mine !== t.teamId ? " moved" : ""}`}>
+                        <span style={{ fontWeight: 700 }}>{t.manager}</span>
+                        <select className="wi-pick" value={mine} onChange={(e) => pickSchedule(t.teamId, Number(e.target.value))}>
+                          {calc.teams.map((s) => {
+                            const holder = sim.teams.find((x) => (assign[x.teamId] ?? x.teamId) === s.teamId);
+                            return (
+                              <option key={s.teamId} value={s.teamId}>
+                                {s.teamId === t.teamId ? "Own schedule" : `${s.manager}'s schedule`}
+                                {holder && holder.teamId !== t.teamId ? ` (swap w/ ${holder.manager})` : ""}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                <div className="wi-vs">
+                  <div className="wi-pod">
+                    <div className="wi-lbl">📋 Real Standings Champion</div>
+                    <div className="wi-led" style={{ fontSize: 24, marginTop: 6 }}>
+                      {calc.real.champion ? `🏆 ${calc.real.champion.manager}` : "TO BE DECIDED"}
+                    </div>
+                  </div>
+                  <div className="wi-led" style={{ alignSelf: "center", textAlign: "center", fontSize: 28 }}>VS</div>
+                  <div className="wi-pod first">
+                    <div className="wi-lbl">🎛️ Shuffled Champion</div>
+                    <div className="wi-led" style={{ fontSize: 24, marginTop: 6 }}>
+                      {sim.bracket.champion ? `🏆 ${sim.bracket.champion.manager}` : "TO BE DECIDED"}
+                    </div>
+                    {sim.bracket.champion && calc.real.champion && (
+                      <div className="wi-lbl" style={{ marginTop: 6, color: sim.bracket.champion.teamId === calc.real.champion.teamId ? "#94a3b8" : "#22c55e" }}>
+                        {sim.bracket.champion.teamId === calc.real.champion.teamId ? "Same champ" : "🚨 New champ!"}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="wi-scroll">
+                  <table className="wi-table">
+                    <thead>
+                      <tr>
+                        <th>Seed</th>
+                        <th>Manager</th>
+                        <th>Schedule</th>
+                        <th>New Record</th>
+                        <th>Real Record</th>
+                        <th>Change</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sim.rows.map((r, i) => {
+                        const diff = r.rec.w - r.real.w;
+                        const inPlayoffs = i < calc.count;
+                        return (
+                          <tr key={r.t.teamId}>
+                            <td style={{ color: inPlayoffs ? "#facc15" : "#64748b", fontWeight: 700 }}>
+                              {i + 1}{inPlayoffs ? " 🎟️" : ""}
+                            </td>
+                            <td style={{ fontWeight: 700 }}>{r.t.manager}</td>
+                            <td style={{ color: r.slot.teamId === r.t.teamId ? "#64748b" : "#facc15" }}>
+                              {r.slot.teamId === r.t.teamId ? "Own" : `${r.slot.manager}'s`}
+                            </td>
+                            <td style={{ fontWeight: 700 }}>{fmt(r.rec)}</td>
+                            <td style={{ color: "#94a3b8" }}>{fmt(r.real)}</td>
+                            <td style={{ color: diff > 0 ? "#22c55e" : diff < 0 ? "#ef4444" : "#64748b", fontWeight: 700 }}>
+                              {diff > 0 ? "+" : ""}{diff} W
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="wi-bracket" style={{ marginTop: 16 }}>
+                  <div className="wi-name" style={{ fontSize: 18 }}>🏆 Shuffled Playoff Bracket</div>
+                  {sim.bracket.games.map((round, r) => (
+                    <div key={r} style={{ marginTop: 12 }}>
+                      <div className="wi-lbl" style={{ color: "#facc15" }}>
+                        {r === calc.rounds - 1 ? "Championship" : r === calc.rounds - 2 ? "Semifinals" : `Round ${r + 1}`}
+                      </div>
+                      {round.map((g, i) => (
+                        <div key={i} className="wi-game">
+                          {[
+                            { t: g.a, s: g.sa, seed: g.seedA },
+                            { t: g.b, s: g.sb, seed: g.seedB },
+                          ].map((side, k) => {
+                            const won = g.winner && side.t && g.winner.teamId === side.t.teamId;
+                            return (
+                              <div key={k} className={`wi-side${won ? " won" : g.winner ? " lost" : ""}`}>
+                                <span><b className="wi-seed">{side.seed}</b> {side.t?.manager}</span>
+                                <span className="wi-score">{side.s == null ? "–" : side.s.toFixed(1)}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                <p style={{ color: "#64748b", fontSize: 13, marginTop: 10 }}>
+                  Seeds are by record, then total points. Your weekly scores never change, only who you face.
+                </p>
+              </div>
+            )}
             <p style={{ color: "#64748b", fontSize: 13, marginTop: 16 }}>
               <b>Without Trades</b> removes the points each team got from players it traded for, and gives back the points
               its traded-away players scored as starters for their new team. It assumes those players would have been
