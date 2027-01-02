@@ -133,102 +133,92 @@ export default function RulesPage() {
   const open = data.proposals.filter((p) => p.status === "open");
   const closed = data.proposals.filter((p) => p.status !== "open");
 
+  const fixName = (s: string) => (s ?? "").replace(/\s+/g, " ").trim().replace(/\b\w/g, (c) => c.toUpperCase());
+
   const ProposalCard = (p: Proposal) => {
     const votes = Object.entries(p.votes);
     const yes = votes.filter(([, v]) => v.vote === "yes");
     const no = votes.filter(([, v]) => v.vote === "no");
     const mine = me ? p.votes[me.slug]?.vote : undefined;
     const isOpen = p.status === "open";
-    const color = p.status === "passed" ? "#22c55e" : p.status === "failed" ? "#ef4444" : "#eab308";
+    const color = p.status === "passed" ? "#22c55e" : p.status === "failed" ? "#ef4444" : "#facc15";
     const total = data.managers.length || 12;
     const notVoted = data.managers.filter((m) => !votes.some(([, v]) => v.name.toLowerCase() === m.toLowerCase()));
+    const needPct = (data.needed / total) * 100;
 
     return (
-      <div key={p.id} style={{ ...card, borderColor: color }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
+      <div key={p.id} className="ru-panel ru-prop" style={{ "--c": color } as React.CSSProperties}>
+        <div className="ru-prop-head">
           <div>
-            <div style={{ fontSize: 18, fontWeight: 800 }}>{p.title}</div>
-            <div style={{ fontSize: 12, color: "#94a3b8" }}>
-              Proposed by {p.author} · {new Date(p.createdAt).toLocaleDateString()}
+            <div className="ru-prop-title">{p.title}</div>
+            <div className="ru-meta">
+              Proposed by {fixName(p.author)} · {new Date(p.createdAt).toLocaleDateString()}
             </div>
           </div>
-                   <div style={{ textAlign: "right" }}>
-            <b style={{ color, textTransform: "uppercase", fontSize: 13 }}>
-              {p.status === "passed" ? "✅ Passed" : p.status === "failed" ? "❌ Failed" : "🗳️ Voting"}
-            </b>
+          <span className="ru-stamp">
+            {p.status === "passed" ? "✅ Passed" : p.status === "failed" ? "❌ Failed" : "🗳️ Voting"}
+          </span>
+        </div>
+
+        {p.details && <p className="ru-details">{p.details}</p>}
+
+        <div className="ru-tally">
+          <div className="ru-count" style={{ color: "#22c55e" }}>
+            <div className="ru-led">{yes.length}</div>
+            <div className="ru-lbl">Yes</div>
           </div>
-        </div>
-
-        {p.details && <p style={{ whiteSpace: "pre-wrap", color: "#e2e8f0", margin: "10px 0" }}>{p.details}</p>}
-
-        <div style={{ display: "flex", height: 10, borderRadius: 5, overflow: "hidden", background: "#334155", marginTop: 8 }}>
-          <div style={{ width: `${(yes.length / total) * 100}%`, background: "#22c55e" }} />
-          <div style={{ flex: 1 }} />
-          <div style={{ width: `${(no.length / total) * 100}%`, background: "#ef4444" }} />
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginTop: 4 }}>
-          <b style={{ color: "#22c55e" }}>✅ {yes.length} Yes</b>
-          <span style={{ color: "#94a3b8" }}>{data.needed} needed to pass</span>
-          <b style={{ color: "#ef4444" }}>{no.length} No ❌</b>
+          <div style={{ flex: 1 }}>
+            <div className="ru-bar">
+              <div style={{ width: `${(yes.length / total) * 100}%`, background: "#22c55e", boxShadow: "0 0 10px #22c55e" }} />
+              <div style={{ flex: 1 }} />
+              <div style={{ width: `${(no.length / total) * 100}%`, background: "#ef4444", boxShadow: "0 0 10px #ef4444" }} />
+              <span className="ru-mark" style={{ left: `${needPct}%` }} />
+              <span className="ru-mark" style={{ left: `${100 - needPct}%` }} />
+            </div>
+            <div className="ru-lbl" style={{ textAlign: "center", marginTop: 6 }}>
+              {data.needed} needed to pass · {data.needed} to fail
+            </div>
+          </div>
+          <div className="ru-count" style={{ color: "#ef4444" }}>
+            <div className="ru-led">{no.length}</div>
+            <div className="ru-lbl">No</div>
+          </div>
         </div>
 
         {isOpen && (
-          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-            <button
-              onClick={() => vote(p.id, "yes")}
-              disabled={busy}
-              style={{
-                flex: 1,
-                padding: 10,
-                borderRadius: 8,
-                fontWeight: 800,
-                cursor: "pointer",
-                border: mine === "yes" ? "2px solid #22c55e" : "1px solid #334155",
-                background: mine === "yes" ? "rgba(34,197,94,0.2)" : "#0f172a",
-                color: "white",
-              }}
-            >
-              ✅ Yes{mine === "yes" && " (your vote)"}
+          <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+            <button onClick={() => vote(p.id, "yes")} disabled={busy} className={`ru-vote yes${mine === "yes" ? " on" : ""}`}>
+              ✅ Yes{mine === "yes" && " · Your Vote"}
             </button>
-            <button
-              onClick={() => vote(p.id, "no")}
-              disabled={busy}
-              style={{
-                flex: 1,
-                padding: 10,
-                borderRadius: 8,
-                fontWeight: 800,
-                cursor: "pointer",
-                border: mine === "no" ? "2px solid #ef4444" : "1px solid #334155",
-                background: mine === "no" ? "rgba(239,68,68,0.2)" : "#0f172a",
-                color: "white",
-              }}
-            >
-              ❌ No{mine === "no" && " (your vote)"}
+            <button onClick={() => vote(p.id, "no")} disabled={busy} className={`ru-vote no${mine === "no" ? " on" : ""}`}>
+              ❌ No{mine === "no" && " · Your Vote"}
             </button>
           </div>
         )}
 
-        <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 10, lineHeight: 1.6 }}>
+        <div className="ru-voters">
           {yes.length > 0 && (
             <div>
-              <b style={{ color: "#22c55e" }}>Yes:</b> {yes.map(([, v]) => v.name).join(", ")}
+              <b style={{ color: "#22c55e" }}>YES</b>
+              {yes.map(([k, v]) => <span key={k} className="ru-chip" style={{ borderColor: "#22c55e" }}>{fixName(v.name)}</span>)}
             </div>
           )}
           {no.length > 0 && (
             <div>
-              <b style={{ color: "#ef4444" }}>No:</b> {no.map(([, v]) => v.name).join(", ")}
+              <b style={{ color: "#ef4444" }}>NO</b>
+              {no.map(([k, v]) => <span key={k} className="ru-chip" style={{ borderColor: "#ef4444" }}>{fixName(v.name)}</span>)}
             </div>
           )}
           {isOpen && notVoted.length > 0 && (
             <div>
-              <b>Haven&apos;t voted:</b> {notVoted.join(", ")}
+              <b>WAITING ON</b>
+              {notVoted.map((n) => <span key={n} className="ru-chip">{fixName(n)}</span>)}
             </div>
           )}
         </div>
 
         {admin && (
-          <button onClick={() => remove(p.id)} style={{ ...smallBtn, marginTop: 10, background: "#7f1d1d" }}>
+          <button onClick={() => remove(p.id)} className="ru-btn" style={{ marginTop: 12, borderColor: "#ef4444", color: "#ef4444" }}>
             🗑️ Delete (commissioner)
           </button>
         )}
@@ -239,27 +229,87 @@ export default function RulesPage() {
   return (
     <>
       <NavBar />
-      <main style={{ maxWidth: 900, margin: "0 auto", padding: 16 }}>
-        <h1 style={{ fontSize: 32, fontWeight: 800, margin: "8px 0 0" }}>⚖️ Rules Committee</h1>
+      <style>{`
+        .ru { max-width: 1000px; margin: 0 auto; padding: 24px; }
+        .ru-panel {
+          background: radial-gradient(circle at 1px 1px, rgba(255,255,255,0.04) 1px, transparent 0) 0 0 / 6px 6px,
+            linear-gradient(180deg,#0b1220,#04070d);
+          border: 1px solid rgba(250,204,21,0.3);
+          border-radius: 14px;
+          box-shadow: inset 0 0 30px rgba(0,0,0,0.6);
+          padding: 20px;
+          margin-top: 14px;
+        }
+        .ru-prop { border-color: var(--c); border-left: 5px solid var(--c); }
+        .ru-h2 { font-family: Oswald, sans-serif; font-size: 24px; letter-spacing: 1px; text-transform: uppercase; margin: 36px 0 0; }
+        .ru-prop-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+        .ru-prop-title { font-family: Oswald, sans-serif; font-size: 22px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+        .ru-meta { font-size: 13px; color: #94a3b8; }
+        .ru-stamp {
+          border: 2px solid var(--c); color: var(--c); border-radius: 6px; padding: 4px 10px;
+          font-family: Oswald, sans-serif; font-size: 13px; letter-spacing: 2px; text-transform: uppercase;
+          transform: rotate(-3deg); white-space: nowrap; box-shadow: 0 0 12px color-mix(in srgb, var(--c) 40%, transparent);
+        }
+        .ru-details { white-space: pre-wrap; color: #e2e8f0; margin: 12px 0 0; font-size: 16px; }
+        .ru-tally { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+        .ru-count { text-align: center; min-width: 64px; background: #02050a; border: 1px solid #1e293b; border-radius: 10px; padding: 8px; }
+        .ru-led { font-family: "DotGothic16", monospace; font-size: 34px; line-height: 1; text-shadow: 0 0 10px currentColor; }
+        .ru-lbl { font-family: Oswald, sans-serif; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #64748b; }
+        .ru-bar { position: relative; display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #1e293b; }
+        .ru-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: #facc15; box-shadow: 0 0 6px #facc15; }
+        .ru-vote {
+          flex: 1; padding: 12px; border-radius: 10px; cursor: pointer; color: white;
+          font-family: Oswald, sans-serif; font-size: 16px; letter-spacing: 1px; text-transform: uppercase;
+          background: #02050a; border: 1px solid #334155; transition: all 0.15s;
+        }
+        .ru-vote.yes:hover, .ru-vote.yes.on { border-color: #22c55e; background: rgba(34,197,94,0.15); box-shadow: 0 0 14px rgba(34,197,94,0.35); }
+        .ru-vote.no:hover, .ru-vote.no.on { border-color: #ef4444; background: rgba(239,68,68,0.15); box-shadow: 0 0 14px rgba(239,68,68,0.35); }
+        .ru-vote:disabled { opacity: 0.6; cursor: wait; }
+        .ru-voters { margin-top: 14px; display: grid; gap: 8px; font-size: 13px; }
+        .ru-voters b { font-family: Oswald, sans-serif; letter-spacing: 2px; font-size: 12px; color: #94a3b8; margin-right: 8px; }
+        .ru-chip { display: inline-block; border: 1px solid #334155; border-radius: 999px; padding: 2px 10px; margin: 2px 4px 2px 0; color: #cbd5e1; }
+        .ru-input {
+          background: #02050a; color: white; border: 1px solid #334155; border-radius: 8px;
+          padding: 10px 12px; font-size: 15px; font-family: inherit;
+        }
+        .ru-input:focus { outline: none; border-color: #facc15; box-shadow: 0 0 10px rgba(250,204,21,0.3); }
+        .ru-go {
+          background: linear-gradient(180deg,#facc15,#ca8a04); color: #0b1220; border: none; border-radius: 8px;
+          padding: 10px 20px; cursor: pointer; font-family: Oswald, sans-serif; font-weight: 700;
+          letter-spacing: 1px; text-transform: uppercase; box-shadow: 0 0 14px rgba(250,204,21,0.35);
+        }
+        .ru-go:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+        .ru-btn {
+          background: transparent; color: #facc15; border: 1px solid rgba(250,204,21,0.5); border-radius: 8px;
+          padding: 6px 14px; cursor: pointer; font-family: Oswald, sans-serif; letter-spacing: 1px; text-transform: uppercase;
+        }
+        @media (max-width: 600px) { .ru-tally { gap: 8px; } .ru-count { min-width: 48px; } .ru-led { font-size: 26px; } }
+      `}</style>
+
+      <main className="ru">
+        <h1 style={{ fontSize: 36, fontWeight: 700, margin: 0 }}>⚖️ Rules Committee</h1>
         <p style={{ color: "#94a3b8", marginTop: 4 }}>
           Propose a rule change and let the league decide. A proposal passes when {data.needed} of {data.managers.length}{" "}
-                    managers vote Yes, and fails at {data.needed} No votes. Voting stays open until one side gets there.
+          managers vote Yes, and fails at {data.needed} No votes. Voting stays open until one side gets there.
         </p>
 
-        <div style={card}>
+        <div className="ru-panel">
           {me ? (
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <div>
-                Signed in as <b>{me.name}</b>
+                <span className="ru-lbl">Signed in as</span>
+                <div style={{ fontFamily: "Oswald, sans-serif", fontSize: 20, textTransform: "uppercase", color: "#facc15" }}>
+                  {fixName(me.name)}
+                </div>
               </div>
-              <button onClick={logout} style={smallBtn}>Sign out</button>
+              <button onClick={logout} className="ru-btn">Sign out</button>
             </div>
           ) : (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <select value={name} onChange={(e) => setName(e.target.value)} style={input}>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <select value={name} onChange={(e) => setName(e.target.value)} className="ru-input">
                 <option value="">Pick your name...</option>
                 {data.managers.map((n) => (
-                  <option key={n} value={n}>{n}</option>
+                  <option key={n} value={n}>{fixName(n)}</option>
                 ))}
               </select>
               <input
@@ -268,25 +318,27 @@ export default function RulesPage() {
                 placeholder="4-digit PIN"
                 inputMode="numeric"
                 type="password"
-                style={{ ...input, width: 120 }}
+                className="ru-input"
+                style={{ width: 130 }}
               />
-              <button onClick={login} disabled={busy} style={goBtn}>Sign in</button>
-              <span style={{ color: "#94a3b8", fontSize: 12 }}>Same PIN as the sportsbook.</span>
+              <button onClick={login} disabled={busy} className="ru-go">Sign in</button>
+              <span style={{ color: "#94a3b8", fontSize: 13 }}>Same PIN as the sportsbook.</span>
             </div>
           )}
-          {msg && <div style={{ marginTop: 8 }}>{msg}</div>}
+          {msg && <div style={{ marginTop: 10 }}>{msg}</div>}
         </div>
 
         {me && (
           <>
-            <h2 style={h2}>📝 Propose a Rule Change</h2>
-            <div style={card}>
+            <h2 className="ru-h2">📝 Propose a Rule Change</h2>
+            <div className="ru-panel">
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Title (e.g. Switch to full PPR scoring)"
                 maxLength={120}
-                style={{ ...input, width: "100%", boxSizing: "border-box" }}
+                className="ru-input"
+                style={{ width: "100%", boxSizing: "border-box" }}
               />
               <textarea
                 value={details}
@@ -294,24 +346,25 @@ export default function RulesPage() {
                 placeholder="Explain the change and why. When would it start?"
                 maxLength={1500}
                 rows={4}
-                style={{ ...input, width: "100%", boxSizing: "border-box", marginTop: 8, resize: "vertical", fontFamily: "inherit" }}
+                className="ru-input"
+                style={{ width: "100%", boxSizing: "border-box", marginTop: 10, resize: "vertical" }}
               />
-              <button
-                onClick={propose}
-                disabled={busy || title.trim().length < 3}
-                style={{ ...goBtn, marginTop: 8, opacity: busy || title.trim().length < 3 ? 0.5 : 1 }}
-              >
+              <button onClick={propose} disabled={busy || title.trim().length < 3} className="ru-go" style={{ marginTop: 10 }}>
                 Submit Proposal
               </button>
             </div>
           </>
         )}
 
-        <h2 style={h2}>🗳️ Open Votes ({open.length})</h2>
-        {open.length === 0 ? <div style={card}>No open proposals. Got an idea? Propose it above.</div> : open.map(ProposalCard)}
+        <h2 className="ru-h2">🗳️ Open Votes ({open.length})</h2>
+        {open.length === 0 ? (
+          <div className="ru-panel">No open proposals. Got an idea? Propose it above.</div>
+        ) : (
+          open.map(ProposalCard)
+        )}
 
-        <h2 style={h2}>📜 Rule Change History</h2>
-        {closed.length === 0 ? <div style={card}>No decided proposals yet.</div> : closed.map(ProposalCard)}
+        <h2 className="ru-h2">📜 Rule Change History</h2>
+        {closed.length === 0 ? <div className="ru-panel">No decided proposals yet.</div> : closed.map(ProposalCard)}
       </main>
     </>
   );
