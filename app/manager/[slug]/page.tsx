@@ -136,22 +136,27 @@ export function ManagerProfile() {
     });
   }, [me]);
 
-  const card: React.CSSProperties = {
-    background: "#1e293b",
-    border: "1px solid #334155",
-    borderRadius: 12,
-    padding: 24,
-    marginTop: 24,
+    const card: React.CSSProperties = {
+    background:
+      "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.04) 1px, transparent 0) 0 0 / 6px 6px, linear-gradient(180deg, #0b1220, #04070d)",
+    border: "1px solid rgba(250,204,21,0.3)",
+    borderRadius: 16,
+    boxShadow: "inset 0 0 30px rgba(0,0,0,0.6)",
+    padding: 22,
+    marginTop: 22,
   };
   const stat: React.CSSProperties = {
-    background: "#0f172a",
-    borderRadius: 10,
+    background:
+      "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.04) 1px, transparent 0) 0 0 / 6px 6px, linear-gradient(180deg, #0b1220, #04070d)",
+    border: "1px solid rgba(250,204,21,0.3)",
+    borderRadius: 14,
+    boxShadow: "inset 0 0 24px rgba(0,0,0,0.6)",
     padding: 16,
     textAlign: "center",
-    flex: "1 1 140px",
+    flex: "1 1 160px",
   };
-  const th: React.CSSProperties = { padding: 8, textAlign: "left", color: "#94a3b8" };
-  const td: React.CSSProperties = { padding: 8 };
+  const th: React.CSSProperties = { padding: "11px 10px", textAlign: "left" };
+  const td: React.CSSProperties = { padding: "10px" };
 
   if (loading) {
     return (
@@ -180,13 +185,58 @@ export function ManagerProfile() {
   const pickupPts = pickups?.reduce((s, p) => s + p.startedPoints, 0) ?? 0;
   const bestPickups = (pickups ?? []).filter((p) => p.position !== "K" && p.position !== "D/ST").slice(0, 5);
   const allRank = [...all].sort((a, b) => b.winPercentage - a.winPercentage).findIndex((m) => m.ownerId === me.ownerId) + 1;
-
+  
   return (
     <>
       <NavBar />
-      <main style={{ maxWidth: 1100, margin: "0 auto", padding: 24 }}>
-        <Link href="/manager" style={{ color: "#60a5fa" }}>
-          ← All managers
+            <style>{`
+        .mp table { border-collapse: separate !important; border-spacing: 0; margin-top: 14px; }
+        .mp th {
+          font-family: 'Oswald', sans-serif !important;
+          font-size: 12px !important;
+          letter-spacing: 2px;
+          text-transform: uppercase;
+          color: #facc15 !important;
+          background: rgba(250,204,21,0.06);
+          border-bottom: 1px solid rgba(250,204,21,0.3);
+        }
+        .mp tbody tr { border-bottom: none !important; }
+        .mp tbody td { border-top: 1px solid #1e293b; }
+        .mp tbody tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+        .mp tbody tr:hover { background: rgba(250,204,21,0.06); }
+        .mp-stats > div > div:first-child {
+          font-family: 'DotGothic16', monospace !important;
+          font-weight: 400 !important;
+          font-size: 32px !important;
+          color: #facc15;
+          text-shadow: 0 0 12px rgba(250,204,21,0.7);
+          letter-spacing: 1px;
+        }
+        .mp-stats > div > div:last-child {
+          font-family: 'Oswald', sans-serif;
+          font-size: 12px;
+          letter-spacing: 2px;
+          text-transform: uppercase;
+          margin-top: 4px;
+        }
+        .mp a { color: #facc15 !important; text-decoration: none; }
+        .mp a:hover { text-shadow: 0 0 10px rgba(250,204,21,0.7); }
+        .mp-back {
+          display: inline-block;
+          font-family: 'Oswald', sans-serif;
+          letter-spacing: 2px;
+          text-transform: uppercase;
+          font-size: 13px;
+          padding: 8px 14px;
+          border-radius: 10px;
+          border: 1px solid rgba(250,204,21,0.5);
+          background: #04070d;
+        }
+      `}</style>
+
+      <main className="mp" style={{ maxWidth: 1200, margin: "0 auto", padding: 30 }}>
+        <Link href="/manager" className="mp-back">
+          ← All Managers
         </Link>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
@@ -205,11 +255,14 @@ export function ManagerProfile() {
               setTimeout(() => setCopied(false), 2000);
             }}
             style={{
-              background: "#2563eb",
-              color: "white",
-              border: "none",
-              borderRadius: 8,
-              padding: "8px 14px",
+                          background: "#04070d",
+              color: "#facc15",
+              border: "1px solid rgba(250,204,21,0.5)",
+              borderRadius: 10,
+              padding: "9px 14px",
+              fontFamily: "'Oswald', sans-serif",
+              letterSpacing: "2px",
+              textTransform: "uppercase",
               cursor: "pointer",
               marginTop: 16,
             }}
@@ -219,7 +272,7 @@ export function ManagerProfile() {
         </div>
 
         {/* Headline stats */}
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 16 }}>
+             <div className="mp-stats" style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 18 }}>
           <div style={stat}>
             <div style={{ fontSize: 28, fontWeight: 800 }}>{me.titles}</div>
             <div style={{ color: "#94a3b8" }}>🏆 Titles</div>
